@@ -6,7 +6,7 @@ Năm mục tiêu đầu của đề bài đều có sản phẩm tương ứng t
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{Phân tích yêu cầu:} Chương~\ref{part:ch1} phát biểu bài toán, người dùng, các câu hỏi Q1--Q5, yêu cầu BR-01..11 và các KPI.
 	\item \textbf{Thiết kế kho dữ liệu:} Chương~\ref{part:ch2} trình bày mô hình đa chiều gồm $4$ bảng sự kiện và $8$ bảng chiều, cùng quy trình ETL có cổng chất lượng.
-	\item \textbf{Hiện thực hệ thống:} Chương~\ref{part:ch3} trình bày kho DuckDB, API FastAPI và giao diện web bảy trang, có các phép OLAP trên trang \textbf{Analytics}.
+	\item \textbf{Hiện thực hệ thống:} Chương~\ref{part:ch3} trình bày kho DuckDB, API FastAPI và giao diện web bảy trang, có các phép OLAP trên trang Analytics.
 	\item \textbf{Phát triển DSS:} Chương~\ref{part:ch4} trình bày thang A--E, mô hình PD, luật, chính sách theo hạng, phần giải thích và mô phỏng chính sách.
 	\item \textbf{Đánh giá:} Chương này đối chiếu kết quả, nêu hạn chế và hướng phát triển.
 \end{itemize}
@@ -16,7 +16,9 @@ Năm mục tiêu đầu của đề bài đều có sản phẩm tương ứng t
 	\caption{Đối chiếu chuẩn đầu ra học phần}
 	\label{tab:lo-coverage}
 	\footnotesize
-	\begin{tabular}{c p{0.29\textwidth} p{0.48\textwidth}}
+	\renewcommand{\arraystretch}{1.1}
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{l p{0.32\textwidth} p{0.53\textwidth}}
 		\toprule
 		\textbf{Chuẩn đầu ra} & \textbf{Nội dung}                               & \textbf{Thể hiện trong báo cáo}                                                                                  \\
 		\midrule
@@ -61,9 +63,11 @@ Năm mục tiêu đầu của đề bài đều có sản phẩm tương ứng t
 
 Các yêu cầu phi chức năng cũng được đáp ứng:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Hiệu năng:} \texttt{hcdw etl} nạp $2{,}7$ GB CSV trong khoảng $15$ giây; \texttt{hcdw etl -{}-score} chạy cả ETL, huấn luyện và chấm điểm trong khoảng $1{,}5$ phút. Chấm một hồ sơ qua API mất $17$ ms, một lần mô phỏng chính sách mất khoảng $37$ ms.
+	\item \textbf{Hiệu năng:} Dựng kho từ $2{,}7$ GB CSV mất khoảng $15$ giây; cả chuỗi dựng kho, huấn luyện và chấm điểm mất khoảng $1{,}5$ phút. Chấm một hồ sơ qua API mất $17$ ms, một lần mô phỏng chính sách mất khoảng $37$ ms.
+	\item \textbf{Khả năng mở rộng:} Ở mức $4\times$ dữ liệu ($1.425.020$ hồ sơ), cả DuckDB và Spark đều dựng kho thành công, lần lượt trong $142{,}1$ và $506{,}5$ giây (mục~\ref{sec:load-test}). Một lô hồ sơ mới ở chế độ \texttt{incremental} được công bố sau $12$--$14$ giây với DuckDB và $24$--$27$ giây với Spark.
+	\item \textbf{Kiểm chứng:} Hai engine cho cùng kho, và chế độ \texttt{incremental} cho cùng kho với \texttt{backfill} ($30/30$ bảng giống hệt, mục~\ref{sec:ingest} và mục~\ref{sec:engines}). Bảy ca kiểm thử của Source Simulator chạy trong pytest (mục~\ref{sec:qa-tool}).
 	\item \textbf{Tái lập:} Một lệnh dựng lại toàn bộ kho từ dữ liệu gốc. Kho đang dùng chỉ được thay khi mọi kiểm tra chất lượng đạt.
-	\item \textbf{Giải thích được:} Mọi đề xuất kèm yếu tố SHAP và luật vi phạm; ngưỡng, luật và chính sách nằm trong \texttt{configs/settings.yaml}.
+	\item \textbf{Giải thích được:} Mọi đề xuất kèm yếu tố SHAP và luật vi phạm; ngưỡng, luật và chính sách nằm trong cấu hình, tách khỏi mã nguồn.
 	\item \textbf{Công bằng:} Giới tính không phải đặc trưng của mô hình và không phải điều kiện của luật.
 \end{itemize}
 
@@ -75,7 +79,7 @@ Với chính sách hiện hành, hệ thống duyệt $51{,}86\%$ mọi hồ sơ
 
 Các hạn chế dưới đây đến từ dữ liệu và từ các lựa chọn thiết kế:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Ngày mô phỏng:} Dữ liệu gốc không có ngày thật. Ngày nộp hồ sơ và ngày có kết quả lấy từ bộ sinh ngày riêng \texttt{hcdw synth-dates}, nên mọi xu hướng theo thời gian không mang ý nghĩa nghiệp vụ.
+	\item \textbf{Ngày mô phỏng:} Dữ liệu gốc không có ngày thật. Ngày nộp hồ sơ và ngày có kết quả lấy từ một bộ sinh ngày riêng, nên mọi xu hướng theo thời gian không mang ý nghĩa nghiệp vụ.
 	\item \textbf{Giả định của KPI-03:} Dữ liệu không có tỷ lệ thu hồi sau vỡ nợ, nên dư nợ chịu rủi ro giả định mất toàn bộ khoản vay khi vỡ nợ. Số tiền giữ nguyên đơn vị gốc, không quy đổi tiền tệ.
 	\item \textbf{Hạng A hiếm:} Không phân khúc nào có tỷ lệ vỡ nợ dưới $1\%$. Hạng A chỉ có khi mô hình cho PD dưới $1\%$, tức $3{,}13\%$ khoản vay lịch sử theo hạng điểm và $2{,}91\%$ mọi hồ sơ theo hạng cuối.
 	\item \textbf{Khối lượng thẩm định thêm lớn:} Hạng C và D đều chuyển thẩm định thêm, chiếm $39{,}54\%$ mọi hồ sơ (đã chấm). Đây là lựa chọn thận trọng nhưng tạo nhiều việc cho chuyên viên.
@@ -84,7 +88,8 @@ Các hạn chế dưới đây đến từ dữ liệu và từ các lựa chọ
 	\item \textbf{Rò rỉ nhỏ ở tỷ lệ luật:} Tỷ lệ của phân khúc và của luật tính trên toàn bộ khoản vay lịch sử, kể cả chính khoản vay được chấm. Với nhóm từ $500$ khoản vay, một khoản vay làm tỷ lệ lệch tối đa $0{,}2$ điểm phần trăm.
 	\item \textbf{Phân khúc sát ngưỡng:} Một số phân khúc hạng D chỉ cao hơn ngưỡng $13\%$ dưới $0{,}1$ điểm phần trăm, ví dụ $13{,}09\%$ và $13{,}03\%$. Dữ liệu đổi một chút có thể đưa chúng về hạng C.
 	\item \textbf{Phân tích giả định (\textit{what-if}) không đơn điệu:} Mô hình cây không có ràng buộc đơn điệu. Trên mẫu $30$ hồ sơ, tăng thu nhập $50\%$ làm PD tăng ở $1/30$ hồ sơ, giảm tiền vay $30\%$ làm PD tăng ở $4/30$ hồ sơ.
-	\item \textbf{Một tiến trình ghi:} DuckDB chỉ cho một tiến trình ghi, nên phải tắt \texttt{hcdw serve} trước khi chạy \texttt{hcdw etl} hoặc \texttt{hcdw score}.
+	\item \textbf{Một tiến trình ghi:} DuckDB chỉ cho một tiến trình ghi, nên các bước ghi kho (dựng kho, chấm điểm) không chạy đồng thời với phía phục vụ.
+	\item \textbf{Phép đo trên một máy:} Spark chạy cục bộ trên một máy, nên kết quả ở mục~\ref{sec:load-test} không thể hiện khả năng mở rộng ngang của Spark. Mỗi ô của phép đo độ trễ B3 là một lần chạy.
 \end{itemize}
 
 %======================================================================
@@ -97,7 +102,16 @@ Mỗi đề xuất dưới đây ứng với một hạn chế ở mục~\ref{se
 	\item \textbf{Tỷ lệ thu hồi:} Nếu có dữ liệu thu hồi sau vỡ nợ, KPI-03 có thể nhân thêm tỷ lệ tổn thất thay vì giả định mất toàn bộ.
 	\item \textbf{Kiểm định hiệu chỉnh:} Tách riêng một phần khoản vay lịch sử làm tập giữ riêng (\textit{holdout}), khớp bộ hiệu chỉnh trên phần còn lại và đo bảng hiệu chỉnh, điểm Brier trên tập giữ riêng.
 	\item \textbf{Tỷ lệ luật ngoài phần:} Tính tỷ lệ của phân khúc và của luật theo từng phần của kiểm định chéo, như PD OOF, để loại phần rò rỉ nhỏ ở hạng luật.
-	\item \textbf{Đánh giá lại từng luật:} So tỷ lệ vỡ nợ của chính nhóm bị luật hạ hạng với ngưỡng của hạng luật gán. Luật trùng nhiều thông tin với mô hình có thể được tắt hoặc đổi ngưỡng; trang \textbf{Playground} đo được tác động của các thay đổi này.
-	\item \textbf{Giảm khối lượng thẩm định thêm:} Dùng \textbf{Playground} và \textbf{Explorer} để tìm nhóm hồ sơ hạng C có tỷ lệ vỡ nợ thấp, rồi thử chính sách riêng cho nhóm đó. Cần kết quả thẩm định thực tế để kiểm chứng.
+	\item \textbf{Đánh giá lại từng luật:} So tỷ lệ vỡ nợ của chính nhóm bị luật hạ hạng với ngưỡng của hạng luật gán. Luật trùng nhiều thông tin với mô hình có thể được tắt hoặc đổi ngưỡng; trang Playground đo được tác động của các thay đổi này.
+	\item \textbf{Giảm khối lượng thẩm định thêm:} Dùng Playground và Explorer để tìm nhóm hồ sơ hạng C có tỷ lệ vỡ nợ thấp, rồi thử chính sách riêng cho nhóm đó. Cần kết quả thẩm định thực tế để kiểm chứng.
 	\item \textbf{Ràng buộc đơn điệu:} Thêm ràng buộc đơn điệu (\textit{monotone constraints}) của LightGBM cho các đặc trưng như thu nhập và số tiền vay, để phân tích giả định luôn đi đúng hướng nghiệp vụ.
+	\item \textbf{Chạy Spark trên cụm:} Đo lại engine Spark trên cụm nhiều máy, hoặc với dữ liệu vượt bộ nhớ của một máy, để đánh giá khả năng mở rộng ngang.
 \end{itemize}
+
+%======================================================================
+\section{Tuyên bố sử dụng công cụ AI}
+\label{sec:ai-declaration}
+
+Trong quá trình thực hiện bài tập lớn, nhóm có sử dụng các công cụ trí tuệ nhân tạo (AI) như một phương tiện hỗ trợ cho các công việc gồm: tra cứu tài liệu kỹ thuật, gợi ý cấu trúc mã nguồn, hỗ trợ gỡ lỗi, cũng như rà soát chính tả và trình bày báo cáo.
+
+Tuy nhiên, toàn bộ ý tưởng kiến trúc, phân tích yêu cầu nghiệp vụ, thiết kế mô hình kho dữ liệu, quy trình ETL, hệ hỗ trợ quyết định (DSS), thiết kế luật và chính sách, kiểm thử, đối chiếu số liệu thực nghiệm và hoàn thiện sản phẩm cũng như nội dung báo cáo đều do các thành viên trong nhóm trực tiếp thực hiện, kiểm tra và chịu trách nhiệm hoàn toàn.

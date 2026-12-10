@@ -23,7 +23,7 @@ Mọi tập tin xoay quanh mã hồ sơ \texttt{SK\_ID\_CURR}. Bảng \texttt{ap
 		\textbf{Tập tin}                           & \textbf{Một dòng là}                                 & \textbf{Số dòng} & \textbf{Dùng cho}                                                    \\
 		\midrule
 		\texttt{application\_train.csv}            & một hồ sơ vay có \texttt{TARGET} (khoản vay lịch sử) & $307.511$        & \texttt{fact\_loan\_application} và các chiều                        \\
-		\texttt{application\_test.csv}             & một hồ sơ vay chưa có kết quả (hồ sơ mới)            & $48.744$         & như trên, \mintinline[fontsize=\footnotesize]{sql}|is_train = false| \\
+		\texttt{application\_test.csv}             & một hồ sơ vay chưa có kết quả (hồ sơ mới)            & $48.744$         & như trên, \lstinline[basicstyle=\ttfamily\footnotesize]|is_train = false| \\
 		\texttt{bureau.csv}                        & một khoản tín dụng ngoài                             & $1.716.428$      & \texttt{fact\_bureau\_credit}, \texttt{agg\_bureau}                  \\
 		\texttt{bureau\_balance.csv}               & một tháng của một khoản tín dụng ngoài               & $27.299.925$     & \texttt{agg\_bureau\_balance}                                        \\
 		\texttt{previous\_application.csv}         & một hồ sơ vay trước đây tại Home Credit              & $1.670.214$      & \texttt{agg\_previous}                                               \\
@@ -58,30 +58,30 @@ Trước khi thiết kế kho, nhóm khám phá dữ liệu để tìm giá tr�
 		\toprule
 		\textbf{Thuộc tính}                                     & \textbf{Trung vị} & \textbf{Trung bình} & \textbf{Khuyết / Dị biệt}                                & \textbf{Xử lý trong ETL}                                                                                     \\
 		\midrule
-		\texttt{TARGET} (khoản vay lịch sử)                     & $0$               & $0{,}0807$          & $0\%$                                                    & Giữ nhãn; hồ sơ mới mang \mintinline[fontsize=\footnotesize]{sql}|NULL|.                                     \\
-		\texttt{DAYS\_EMPLOYED}                                 & $-1.224$          & $64.317$            & $18{,}15\%$ dị biệt                                      & R1: $365.243 \rightarrow$ \mintinline[fontsize=\footnotesize]{sql}|NULL|, cờ \texttt{is\_employed\_anomaly}. \\
+		\texttt{TARGET} (khoản vay lịch sử)                     & $0$               & $0{,}0807$          & $0\%$                                                    & Giữ nhãn; hồ sơ mới mang \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|.                                     \\
+		\texttt{DAYS\_EMPLOYED}                                 & $-1.224$          & $64.317$            & $18{,}15\%$ dị biệt                                      & R1: $365.243 \rightarrow$ \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|, cờ \texttt{is\_employed\_anomaly}. \\
 		\texttt{AMT\_INCOME\_TOTAL}                             & $153.000$         & $170.116$           & $320$ ngoại lai                                          & R4: cắt ngọn tại phân vị $99{,}9\%$ khi tính tỷ lệ.                                                          \\
-		\texttt{OCCUPATION\_TYPE}                               & --                & --                  & $31{,}44\%$ khuyết                                       & R2: quy về \mintinline[fontsize=\footnotesize]{sql}|'Unknown'|.                                              \\
+		\texttt{OCCUPATION\_TYPE}                               & --                & --                  & $31{,}44\%$ khuyết                                       & R2: quy về \lstinline[basicstyle=\ttfamily\footnotesize]|'Unknown'|.                                              \\
 		\texttt{EXT\_SOURCE\_1..3} (\texttt{ext\_source\_mean}) & $0{,}524$         & $0{,}509$           & $0{,}05\%$ khuyết sau khi gộp                            & R8: trung bình các điểm có giá trị.                                                                          \\
-		\texttt{CODE\_GENDER}                                   & --                & --                  & $4$ dòng \mintinline[fontsize=\footnotesize]{sql}|'XNA'| & R3: quy về \mintinline[fontsize=\footnotesize]{sql}|'Unknown'|.                                              \\
+		\texttt{CODE\_GENDER}                                   & --                & --                  & $4$ dòng \lstinline[basicstyle=\ttfamily\footnotesize]|'XNA'| & R3: quy về \lstinline[basicstyle=\ttfamily\footnotesize]|'Unknown'|.                                              \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
 \paragraph{Mất cân bằng nhãn:}
-Trong $307.511$ khoản vay lịch sử có $24.825$ khoản vỡ nợ (\mintinline[fontsize=\small]{sql}|TARGET = 1|), tức $8{,}07\%$. Tỷ lệ giữa hai lớp khoảng $11{,}4 : 1$. Mô hình dự báo không dùng trọng số lớp, vì xác suất vỡ nợ sau hiệu chỉnh cần khớp tỷ lệ vỡ nợ quan sát được (Chương~\ref{part:ch4}). Hồ sơ mới không có \texttt{TARGET}.
+Trong $307.511$ khoản vay lịch sử có $24.825$ khoản vỡ nợ (\lstinline[basicstyle=\ttfamily\small]|TARGET = 1|), tức $8{,}07\%$. Tỷ lệ giữa hai lớp khoảng $11{,}4 : 1$. Mô hình dự báo không dùng trọng số lớp, vì xác suất vỡ nợ sau hiệu chỉnh cần khớp tỷ lệ vỡ nợ quan sát được (Chương~\ref{part:ch4}). Hồ sơ mới không có \texttt{TARGET}.
 
 \paragraph{Giá trị dị biệt trong \texttt{DAYS\_EMPLOYED}:}
-Có $64.648$ hồ sơ ($18{,}15\%$ mọi hồ sơ) mang giá trị cố định $365.243$ ngày, tức khoảng $1.000$ năm. Tất cả thuộc nhóm hưu trí (\mintinline[fontsize=\small]{sql}|'Pensioner'|, $64.625$ hồ sơ) hoặc không có việc làm (\mintinline[fontsize=\small]{sql}|'Unemployed'|, $23$ hồ sơ). Trên khoản vay lịch sử, nhóm này có tỷ lệ vỡ nợ $5{,}40\%$, thấp hơn $8{,}66\%$ của nhóm còn lại. Quy tắc R1 đổi giá trị này thành \mintinline[fontsize=\small]{sql}|NULL| và bật cờ \texttt{is\_employed\_anomaly} để giữ lại thông tin.
+Có $64.648$ hồ sơ ($18{,}15\%$ mọi hồ sơ) mang giá trị cố định $365.243$ ngày, tức khoảng $1.000$ năm. Tất cả thuộc nhóm hưu trí (\lstinline[basicstyle=\ttfamily\small]|'Pensioner'|, $64.625$ hồ sơ) hoặc không có việc làm (\lstinline[basicstyle=\ttfamily\small]|'Unemployed'|, $23$ hồ sơ). Trên khoản vay lịch sử, nhóm này có tỷ lệ vỡ nợ $5{,}40\%$, thấp hơn $8{,}66\%$ của nhóm còn lại. Quy tắc R1 đổi giá trị này thành \lstinline[basicstyle=\ttfamily\small]|NULL| và bật cờ \texttt{is\_employed\_anomaly} để giữ lại thông tin.
 
 \paragraph{Ngoại lai trong \texttt{AMT\_INCOME\_TOTAL}:}
 Thu nhập nhỏ nhất là $25.650$, trung vị $153.000$ và trung bình $170.116$ (đơn vị tiền gốc). Giá trị lớn nhất lên tới $117.000.000$. Có $320$ hồ sơ vượt phân vị $99{,}9\%$ ($900.000$). Quy tắc R4 gắn cờ các hồ sơ này và dùng thu nhập đã cắt ngọn khi tính các tỷ lệ nợ trên thu nhập.
 
 \paragraph{Giá trị khuyết:}
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{\texttt{OCCUPATION\_TYPE}:} Cột khuyết $31{,}44\%$ và được quy về \mintinline[fontsize=\small]{sql}|'Unknown'| theo quy tắc R2.
+	\item \textbf{\texttt{OCCUPATION\_TYPE}:} Cột khuyết $31{,}44\%$ và được quy về \lstinline[basicstyle=\ttfamily\small]|'Unknown'| theo quy tắc R2.
 	\item \textbf{\texttt{EXT\_SOURCE\_1..3}:} Ba điểm tín dụng ngoài khuyết lần lượt $54{,}43\%$, $0{,}19\%$ và $19{,}55\%$. Trung bình các điểm có giá trị (\texttt{ext\_source\_mean}, quy tắc R8) chỉ còn khuyết $0{,}05\%$.
-	\item \textbf{\texttt{CODE\_GENDER}:} Có $4$ hồ sơ mang giá trị \mintinline[fontsize=\small]{sql}|'XNA'|, được quy về \mintinline[fontsize=\small]{sql}|'Unknown'| theo quy tắc R3.
+	\item \textbf{\texttt{CODE\_GENDER}:} Có $4$ hồ sơ mang giá trị \lstinline[basicstyle=\ttfamily\small]|'XNA'|, được quy về \lstinline[basicstyle=\ttfamily\small]|'Unknown'| theo quy tắc R3.
 \end{itemize}
 
 \paragraph{Độ phủ của lịch sử tín dụng:}
@@ -131,7 +131,7 @@ Các thước đo gồm hạn mức \texttt{amt\_credit\_sum}, dư nợ \texttt{
 
 \medskip
 
-$12$ bảng của lược đồ \texttt{dw}, mức chi tiết (\textit{grain}) và số dòng trên dữ liệu thật được liệt kê ở bảng ~\ref{tab:dw-tables}. Hai bảng sự kiện của DSS rỗng sau \texttt{hcdw etl}; lệnh \texttt{hcdw score} xóa và ghi lại toàn bộ hai bảng này.
+$12$ bảng của lược đồ \texttt{dw}, mức chi tiết (\textit{grain}) và số dòng trên dữ liệu thật được liệt kê ở bảng ~\ref{tab:dw-tables}. Hai bảng sự kiện của DSS rỗng sau khi dựng kho; bước chấm điểm hàng loạt xóa và ghi lại toàn bộ hai bảng này.
 
 \begin{table}[H]
 	\centering
@@ -162,20 +162,20 @@ $12$ bảng của lược đồ \texttt{dw}, mức chi tiết (\textit{grain}) v
 \paragraph{Các bảng chiều:}
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{\texttt{dim\_customer}:} Bảng chứa thuộc tính nhân khẩu học như giới tính, nhóm tuổi, loại thu nhập, học vấn, nhà ở và nghề nghiệp. Bảng theo chiều thay đổi chậm loại $1$ (\textit{SCD type 1}) vì dữ liệu chỉ có một ảnh chụp.
-	\item \textbf{\texttt{dim\_credit\_history}:} Đây là chiều thu nhỏ (\textit{mini-dimension}) gộp hàng chục triệu dòng lịch sử thành $207$ tổ hợp.~\cite{kimball2013} Khóa \mintinline[fontsize=\small]{sql}|UNIQUE| gồm \texttt{bureau\_active\_bucket}, \texttt{max\_dpd\_bucket}, \texttt{has\_current\_overdue}, \texttt{has\_bad\_debt}, \texttt{prev\_approval\_bucket} và \texttt{credit\_history\_status}. Thuộc tính \texttt{credit\_history\_status} nhận ba giá trị \mintinline[fontsize=\small]{sql}|'No bureau'|, \mintinline[fontsize=\small]{sql}|'Clean history'|, \mintinline[fontsize=\small]{sql}|'Current overdue'| và là thuộc tính đầu tiên của luật phân khúc \texttt{BR-SEG-01} trong DSS.
+	\item \textbf{\texttt{dim\_credit\_history}:} Đây là chiều thu nhỏ (\textit{mini-dimension}) gộp hàng chục triệu dòng lịch sử thành $207$ tổ hợp.~\cite{kimball2013} Khóa \lstinline[basicstyle=\ttfamily\small]|UNIQUE| gồm \texttt{bureau\_active\_bucket}, \texttt{max\_dpd\_bucket}, \texttt{has\_current\_overdue}, \texttt{has\_bad\_debt}, \texttt{prev\_approval\_bucket} và \texttt{credit\_history\_status}. Thuộc tính \texttt{credit\_history\_status} nhận ba giá trị \lstinline[basicstyle=\ttfamily\small]|'No bureau'|, \lstinline[basicstyle=\ttfamily\small]|'Clean history'|, \lstinline[basicstyle=\ttfamily\small]|'Current overdue'| và là thuộc tính đầu tiên của luật phân khúc \texttt{BR-SEG-01} trong DSS.
 	\item \textbf{\texttt{dim\_bureau\_category}:} Đây là chiều gom (\textit{junk dimension}) cho ba mã văn bản của khoản tín dụng ngoài. Nhờ bảng $66$ dòng này, bảng sự kiện chỉ lưu một khóa số nguyên thay cho chuỗi văn bản lặp lại $1{,}7$ triệu lần.
 	\item \textbf{\texttt{dim\_contract} và \texttt{dim\_region}:} Hai bảng chứa thuộc tính của hợp đồng và của vùng sinh sống, mỗi dòng là một tổ hợp giá trị.
-	\item \textbf{\texttt{dim\_risk\_grade} và \texttt{dim\_rule}:} Hai bảng nạp từ mục \texttt{dss} của \texttt{configs/settings.yaml}. Bảng hạng chứa ngưỡng, quyết định và hạn mức của mỗi hạng; bảng luật chứa nhóm luật, nhãn và điều kiện SQL.
+	\item \textbf{\texttt{dim\_risk\_grade} và \texttt{dim\_rule}:} Hai bảng nạp từ phần cấu hình của DSS. Bảng hạng chứa ngưỡng, quyết định và hạn mức của mỗi hạng; bảng luật chứa nhóm luật, nhãn và điều kiện SQL.
 	\item \textbf{\texttt{dim\_time}:} Bảng lịch đóng nhiều vai trò trên cả hai bảng sự kiện chính, trình bày ở mục~\ref{sec:time}.
 \end{itemize}
 
 \paragraph{Phần DSS:}
-Bảng \texttt{fact\_risk\_assessment} lưu xác suất vỡ nợ \texttt{pd}, ba hạng \texttt{score\_grade}, \texttt{rule\_grade}, \texttt{final\_grade}, quyết định \texttt{decision} và hạn mức khuyến nghị \texttt{recommended\_credit}. Bốn ràng buộc \mintinline[fontsize=\small]{sql}|CHECK| giữ cho kết quả nhất quán:
+Bảng \texttt{fact\_risk\_assessment} lưu xác suất vỡ nợ \texttt{pd}, ba hạng \texttt{score\_grade}, \texttt{rule\_grade}, \texttt{final\_grade}, quyết định \texttt{decision} và hạn mức khuyến nghị \texttt{recommended\_credit}. Bốn ràng buộc \lstinline[basicstyle=\ttfamily\small]|CHECK| giữ cho kết quả nhất quán:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Xác suất vỡ nợ:} \mintinline[fontsize=\small]{sql}|pd BETWEEN 0.0 AND 1.0| bảo đảm xác suất nằm trong đoạn $[0, 1]$.
-	\item \textbf{Hạng cuối:} \mintinline[fontsize=\small]{sql}|final_grade >= score_grade| bảo đảm hạng cuối không tốt hơn hạng điểm.
-	\item \textbf{Hạ hạng:} \mintinline[fontsize=\small]{sql}|downgraded = (final_grade <> score_grade)| bảo đảm cờ hạ hạng khớp hai hạng.
-	\item \textbf{Hạn mức:} \mintinline[fontsize=\small]{sql}|max_credit_to_income >= 0.0 AND recommended_credit >= 0.0| bảo đảm hệ số trần và hạn mức khuyến nghị không âm.
+	\item \textbf{Xác suất vỡ nợ:} \lstinline[basicstyle=\ttfamily\small]|pd BETWEEN 0.0 AND 1.0| bảo đảm xác suất nằm trong đoạn $[0, 1]$.
+	\item \textbf{Hạng cuối:} \lstinline[basicstyle=\ttfamily\small]|final_grade >= score_grade| bảo đảm hạng cuối không tốt hơn hạng điểm.
+	\item \textbf{Hạ hạng:} \lstinline[basicstyle=\ttfamily\small]|downgraded = (final_grade <> score_grade)| bảo đảm cờ hạ hạng khớp hai hạng.
+	\item \textbf{Hạn mức:} \lstinline[basicstyle=\ttfamily\small]|max_credit_to_income >= 0.0 AND recommended_credit >= 0.0| bảo đảm hệ số trần và hạn mức khuyến nghị không âm.
 \end{itemize}
 Lược đồ \texttt{mart} có thêm \texttt{mart.segment\_risk} ($225$ phân khúc) và \texttt{mart.rule\_stats}, tính trên khoản vay lịch sử. Cách dùng các bảng này được trình bày ở Chương~\ref{part:ch4}.
 
@@ -191,11 +191,11 @@ Lược đồ \texttt{mart} có thêm \texttt{mart.segment\_risk} ($225$ phân k
 		Lược đồ hình sao thay vì bông tuyết (\textit{snowflake})                  & Mỗi truy vấn chỉ cần một phép nối tới mỗi chiều. Số chiều ít nên không cần chuẩn hóa thêm.                                \\
 		Chiều thu nhỏ cho lịch sử tín dụng                                        & Lịch sử gốc có hàng chục triệu dòng. Gộp thành $207$ tổ hợp giúp lọc nhanh và giữ \texttt{dim\_customer} gọn.             \\
 		Chiều gom cho khoản tín dụng ngoài                                        & Bảng sự kiện chỉ lưu khóa và thước đo. Lọc theo trạng thái hay loại tín dụng vẫn chỉ cần một phép nối.                    \\
-		\texttt{dim\_time} đóng nhiều vai trò                                     & Mọi ngày dùng chung một bảng lịch. Ngày tất toán không dùng được thì để \mintinline[fontsize=\footnotesize]{sql}|NULL|.   \\
+		\texttt{dim\_time} đóng nhiều vai trò                                     & Mọi ngày dùng chung một bảng lịch. Ngày tất toán không dùng được thì để \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|.   \\
 		Thước đo chi tiết đặt trên bảng sự kiện                                   & Nhóm giá trị nằm ở chiều để cắt lát; số chính xác nằm ở bảng sự kiện để tính toán và huấn luyện mô hình.                  \\
-		Khóa thay thế bằng \mintinline[fontsize=\footnotesize]{sql}|ROW_NUMBER()| & Khóa được đánh số theo khóa tự nhiên của chiều (mã hồ sơ, hoặc tổ hợp thuộc tính), nên cùng dữ liệu nguồn luôn cho cùng khóa. \\
+		Khóa thay thế bằng \lstinline[basicstyle=\ttfamily\footnotesize]|ROW_NUMBER()| & Khóa được đánh số theo khóa tự nhiên của chiều (mã hồ sơ, hoặc tổ hợp thuộc tính), nên cùng dữ liệu nguồn luôn cho cùng khóa. \\
 		Kết quả chấm điểm là bảng sự kiện riêng                                   & ETL và chấm điểm chạy độc lập; chấm lại không phải nạp lại kho.                                                           \\
-		Hạng và luật là chiều nạp từ cấu hình                                     & Đổi ngưỡng hay chính sách chỉ cần sửa \texttt{configs/settings.yaml}; SQL và mã nguồn không viết cứng giá trị.            \\
+		Hạng và luật là chiều nạp từ cấu hình                                     & Đổi ngưỡng hay chính sách chỉ cần sửa cấu hình; SQL và mã nguồn không viết cứng giá trị.            \\
 		Ghi vào tập tin tạm rồi mới công bố                                       & Kho đang dùng chỉ bị thay khi mọi kiểm tra chất lượng đều đạt.                                                            \\
 		\bottomrule
 	\end{tabular}
@@ -203,126 +203,37 @@ Lược đồ \texttt{mart} có thêm \texttt{mart.segment\_risk} ($225$ phân k
 
 \section{Giả định về trục thời gian}
 \label{sec:time}
-Bộ dữ liệu Kaggle không có ngày dương lịch. Mọi cột thời gian là số ngày hoặc số tháng tính lùi từ ngày nộp hồ sơ, ví dụ \mintinline[fontsize=\small]{sql}|DAYS_BIRTH|, \mintinline[fontsize=\small]{sql}|DAYS_CREDIT| và \mintinline[fontsize=\small]{sql}|MONTHS_BALANCE|. Kho dùng hai giả định để dựng lại trục lịch.
+Bộ dữ liệu Kaggle không có ngày dương lịch. Mọi cột thời gian là số ngày hoặc số tháng tính lùi từ ngày nộp hồ sơ, ví dụ \lstinline[basicstyle=\ttfamily\small]|DAYS_BIRTH|, \lstinline[basicstyle=\ttfamily\small]|DAYS_CREDIT| và \lstinline[basicstyle=\ttfamily\small]|MONTHS_BALANCE|. Kho dùng hai giả định để dựng lại trục lịch.
 
-\subsection*{Ngày mốc giả định:} Khóa \texttt{time.anchor\_date} trong \texttt{configs/settings.yaml} đặt một ngày mốc giả định là 17/05/2018. Ngày lịch của một sự kiện bằng ngày mốc cộng độ lệch tính theo ngày.
+\subsection*{Ngày mốc giả định:} Cấu hình hệ thống đặt một ngày mốc giả định là 17/05/2018. Ngày lịch của một sự kiện bằng ngày mốc cộng độ lệch tính theo ngày.
 
 \subsection{Ngày nộp hồ sơ và ngày có kết quả mô phỏng}
-\textbf{Ngày nộp hồ sơ và ngày có kết quả là dữ liệu mô phỏng.} Chúng đến từ tập tin \texttt{data/synthetic/application\_dates.csv}, do lệnh \texttt{hcdw synth-dates} sinh ra, đóng vai một hệ thống nguồn thứ hai. Quy tắc sinh như sau:
+\textbf{Ngày nộp hồ sơ và ngày có kết quả là dữ liệu mô phỏng.} Chúng do một bộ sinh dữ liệu riêng tạo ra và được nạp như một hệ thống nguồn thứ hai, tách biệt với $8$ tập tin Kaggle. Quy tắc sinh như sau:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{Ngày nộp hồ sơ:} Khoản vay lịch sử có ngày nộp rải đều trong khoảng [mốc $-\,1.080$ ngày, mốc $-\,360$ ngày]. Hồ sơ mới có ngày nộp rải đều trong khoảng [mốc $-\,360$ ngày, mốc].
 	\item \textbf{Ngày có kết quả:} Khoản vay vỡ nợ có kết quả sau ngày nộp $1$--$12$ tháng, chọn ngẫu nhiên đều. Khoản vay trả tốt có kết quả đúng $12$ tháng sau ngày nộp. Hồ sơ mới không có ngày kết quả.
 	\item \textbf{Tính độc lập:} Mỗi ngày là hàm tất định của hạt giống ngẫu nhiên (\textit{seed}) và \texttt{SK\_ID\_CURR}, độc lập với mọi cột khác.
 \end{itemize}
 
-Trên dữ liệu thật, khoản vay lịch sử nộp từ 02/06/2015 đến 22/05/2017, còn hồ sơ mới nộp từ 22/05/2017 đến 17/05/2018. Vì các ngày này là mô phỏng, \textbf{mọi xu hướng theo tháng, quý hay năm trong kho không có ý nghĩa nghiệp vụ}. Nếu không có tập tin nguồn, ETL đặt mọi hồ sơ vào ngày mốc và để ngày kết quả là \mintinline[fontsize=\small]{sql}|NULL|.
+Trên dữ liệu thật, khoản vay lịch sử nộp từ 02/06/2015 đến 22/05/2017, còn hồ sơ mới nộp từ 22/05/2017 đến 17/05/2018. Vì các ngày này là mô phỏng, mọi xu hướng theo tháng, quý hay năm trong kho không có ý nghĩa nghiệp vụ. Nếu không có tập tin nguồn, ETL đặt mọi hồ sơ vào ngày mốc và để ngày kết quả là \lstinline[basicstyle=\ttfamily\small]|NULL|.
 
 \subsection{Chiều thời gian đóng nhiều vai trò (role-playing dimension)}
 Bảng \texttt{dim\_time} có $4.402$ dòng, từ 03/06/2007 đến 21/06/2019. Bảng đóng hai vai trò trên mỗi bảng sự kiện chính.~\cite{kimball2013} Các vai trò như sau:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{\texttt{application\_date\_key} và \texttt{outcome\_date\_key}:} Đây là ngày nộp hồ sơ và ngày có kết quả trên \texttt{fact\_loan\_application}. Ngày kết quả là \mintinline[fontsize=\small]{sql}|NULL| với hồ sơ mới.
+	\item \textbf{\texttt{application\_date\_key} và \texttt{outcome\_date\_key}:} Đây là ngày nộp hồ sơ và ngày có kết quả trên \texttt{fact\_loan\_application}. Ngày kết quả là \lstinline[basicstyle=\ttfamily\small]|NULL| với hồ sơ mới.
 	\item \textbf{\texttt{open\_date\_key}:} Ngày mở khoản tín dụng ngoài bằng ngày nộp hồ sơ của khách cộng \texttt{DAYS\_CREDIT}. Độ lệch của Kaggle tính từ ngày nộp hồ sơ, nên ngày mở dịch theo ngày nộp mô phỏng của từng khách.
 	\item \textbf{\texttt{close\_date\_key}:} Ngày tất toán bằng ngày nộp hồ sơ cộng \texttt{DAYS\_ENDDATE\_FACT}, chỉ áp dụng cho khoản đã đóng.
 \end{itemize}
 
-Dữ liệu gốc có một số giá trị \texttt{DAYS\_ENDDATE\_FACT} vô lý, như hơn $100$ năm trước hoặc trước ngày mở. ETL để \texttt{close\_date\_key} là \mintinline[fontsize=\small]{sql}|NULL| cho các dòng đó thay vì kéo dài lịch. Kết quả là $1.079.129$ trên $1.079.273$ khoản đã đóng có ngày tất toán dùng được. Mọi khóa ngày được tra theo \texttt{dim\_time.day\_offset}, nên khóa ngoại luôn trỏ tới một dòng có thật.
+Dữ liệu gốc có một số giá trị \texttt{DAYS\_ENDDATE\_FACT} vô lý, như hơn $100$ năm trước hoặc trước ngày mở. ETL để \texttt{close\_date\_key} là \lstinline[basicstyle=\ttfamily\small]|NULL| cho các dòng đó thay vì kéo dài lịch. Kết quả là $1.079.129$ trên $1.079.273$ khoản đã đóng có ngày tất toán dùng được. Mọi khóa ngày được tra theo \texttt{dim\_time.day\_offset}, nên khóa ngoại luôn trỏ tới một dòng có thật.
 
 Mã nguồn~\ref{sql:dim_time} là toàn bộ tập tin \texttt{src/sql/transform/20\_dim\_time.sql}. Các tham số \texttt{\{\{anchor\_date\}\}}, \texttt{\{\{history\_days\}\}} và \texttt{\{\{future\_days\}\}} được điền từ \texttt{configs/settings.yaml} khi nạp. Cận dưới của lịch phủ mọi ngày nộp, ngày kết quả và ngày mở khoản tín dụng ngoài sớm nhất.
 
-\begin{listing}[H]
-	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
--- Calendar around the assumed snapshot date. The range always covers every application and outcome
--- date and the oldest bureau credit (bureau offsets count from the applicant's application date).
-INSERT INTO dw.dim_time
-WITH cal AS (
-    SELECT
-        MIN(LEAST(application_offset, COALESCE(outcome_offset, application_offset)))    AS lo,
-        MAX(GREATEST(application_offset, COALESCE(outcome_offset, application_offset))) AS hi
-    FROM staging.application_calendar
-),
-bounds AS (
-    SELECT
-        LEAST(-{{history_days}}, COALESCE(cal.lo, 0),
-              COALESCE((SELECT MIN(COALESCE(c.application_offset, 0) + b.days_credit)
-                        FROM staging.bureau b
-                        LEFT JOIN staging.application_calendar c USING (sk_id_curr)), 0)) AS lo,
-        GREATEST({{future_days}}, COALESCE(cal.hi, 0))                                   AS hi
-    FROM cal
-),
-offsets AS (
-    SELECT UNNEST(generate_series(lo, hi))::INTEGER AS day_offset FROM bounds
-),
-days AS (
-    SELECT day_offset, DATE '{{anchor_date}}' + day_offset AS d FROM offsets
-)
-SELECT
-    CAST(strftime(d, '%Y%m%d') AS INTEGER)              AS date_key,
-    d                                                   AS full_date,
-    day_offset,
-    datediff('month', DATE '{{anchor_date}}', d)        AS month_offset,
-    dayofmonth(d)                                       AS day_of_month,
-    month(d)                                            AS month_num,
-    monthname(d)                                        AS month_name,
-    quarter(d)                                          AS quarter,
-    year(d)                                             AS year,
-    strftime(d, '%Y-%m')                                AS year_month,
-    dayofweek(d) IN (0, 6)                              AS is_weekend
-FROM days
-ORDER BY day_offset;
-\end{minted}
-	\caption{Truy vấn sinh bảng \texttt{dim\_time}}
-	\label{sql:dim_time}
-\end{listing}
-
 Mã nguồn~\ref{sql:fact_bureau_credit} là toàn bộ tập tin \texttt{src/sql/transform/31\_fact\_bureau\_credit.sql}. Truy vấn tra ngày mở và ngày tất toán theo ngày nộp hồ sơ của từng khách trong \texttt{staging.application\_calendar}.
-
-\begin{listing}[H]
-	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
--- DAYS_* are offsets from the applicant's application date (DAYS_CREDIT is negative: days before it):
--- open_date  = application date + DAYS_CREDIT
--- close_date = application date + DAYS_ENDDATE_FACT (closed credits only)
--- The application date comes from staging.application_calendar (the snapshot date when unknown).
--- Both dates are looked up in dim_time by day_offset, so a key always points at an existing row.
--- A close date outside the calendar (the source has a few absurd values, e.g. 100+ years ago) or
--- before the open date is treated as unusable and left NULL.
-INSERT INTO dw.fact_bureau_credit
-SELECT
-    b.sk_id_bureau,
-    c.customer_key,
-    g.bureau_category_key,
-    t_open.date_key                                              AS open_date_key,
-    t_close.date_key                                             AS close_date_key,
-    b.amt_credit_sum,
-    b.amt_credit_sum_debt,
-    b.amt_credit_sum_overdue,
-    GREATEST(COALESCE(b.credit_day_overdue, 0), 0),
-    CASE WHEN t_close.date_key IS NOT NULL
-         THEN (b.days_enddate_fact - b.days_credit)::INTEGER END AS credit_duration_days,
-    bb.max_status,
-    COALESCE(bb.months_reported, 0)
-FROM staging.bureau b
-JOIN dw.dim_customer c USING (sk_id_curr)
-JOIN dw.dim_bureau_category g
-     ON  g.credit_active   = COALESCE(b.credit_active, 'Unknown')
-     AND g.credit_type     = COALESCE(b.credit_type, 'Unknown')
-     AND g.credit_currency = COALESCE(b.credit_currency, 'Unknown')
-JOIN staging.application_calendar cal ON cal.sk_id_curr = b.sk_id_curr
-JOIN dw.dim_time t_open ON t_open.day_offset = cal.application_offset + b.days_credit
-LEFT JOIN dw.dim_time t_close
-     ON  t_close.day_offset = cal.application_offset + b.days_enddate_fact::INTEGER
-     AND b.days_enddate_fact >= b.days_credit
-LEFT JOIN staging.agg_bureau_balance bb USING (sk_id_bureau)
-WHERE b.sk_id_bureau IS NOT NULL;
-\end{minted}
-	\caption{Truy vấn nạp bảng \texttt{fact\_bureau\_credit}}
-	\label{sql:fact_bureau_credit}
-\end{listing}
 
 \section{Quy trình ETL và ánh xạ dữ liệu}
 \label{sec:etl}
-Quy trình ETL viết bằng Python 3.11+, dùng pandas cho các quy tắc làm sạch và DuckDB SQL cho phần gộp và nạp dữ liệu. Lệnh \texttt{hcdw etl} chạy toàn bộ quy trình trong khoảng $15$ giây trên $2{,}7$ GB dữ liệu thật. Hình~\ref{fig:etl_pipeline} cho thấy các bước của quy trình.
+Quy trình ETL viết bằng Python 3.11+, dùng pandas cho các quy tắc làm sạch và DuckDB SQL cho phần gộp và nạp dữ liệu. Toàn bộ quy trình chạy trong khoảng $15$ giây trên $2{,}7$ GB dữ liệu thật. Hình~\ref{fig:etl_pipeline} cho thấy các bước của quy trình.
 
 \begin{figure}[H]
 	\centering
@@ -331,20 +242,14 @@ Quy trình ETL viết bằng Python 3.11+, dùng pandas cho các quy tắc làm 
 	\label{fig:etl_pipeline}
 \end{figure}
 
-Mọi bước ghi vào tập tin tạm \texttt{hc.duckdb.building} theo thứ tự sau:
+Quy trình đi qua bốn giai đoạn, mọi giai đoạn ghi vào một bản dựng tạm thay vì ghi thẳng vào kho đang phục vụ:
 \begin{enumerate}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Sinh nguồn mô phỏng (tùy chọn):} Lệnh \texttt{hcdw synth-dates} đọc \texttt{data/raw} và ghi \texttt{data/synthetic/application\_dates.csv}.
-	\item \textbf{Trích xuất (\textit{extract}):} Mã \texttt{extract.py} đọc $8$ tập tin CSV và nguồn mô phỏng vào lược đồ \texttt{staging}. Bước này chỉ lấy cột cần dùng và ép kiểu bằng \mintinline[fontsize=\small]{sql}|TRY_CAST|.
-	\item \textbf{Làm sạch (\textit{clean}):} Mã \texttt{clean.py} áp dụng các quy tắc R1--R10 và ghi \texttt{staging.application\_clean}.
-	\item \textbf{Gộp (\textit{aggregate}):} Hai tập tin \texttt{10\_agg\_credit\_profile.sql} và \texttt{11\_application\_calendar.sql} gộp các bảng con thành một dòng mỗi khách và tính độ lệch ngày so với ngày mốc.
-	\item \textbf{Nạp chiều của DSS:} Bước này nạp \texttt{dim\_risk\_grade}, \texttt{dim\_rule} từ cấu hình và tạo rỗng hai bảng sự kiện của DSS.
-	\item \textbf{Nạp chiều:} Các tập tin \texttt{transform/2x\_*.sql} nạp sáu bảng chiều từ \texttt{staging}.
-	\item \textbf{Nạp bảng sự kiện:} Các tập tin \texttt{transform/3x\_*.sql} nạp hai bảng sự kiện chính.
-	\item \textbf{Tạo khung nhìn phân tích:} Các tập tin \texttt{marts/*.sql} tạo các khung nhìn (\textit{view}) trong lược đồ \texttt{mart}: \texttt{v\_application\_wide}, \texttt{segment\_risk}, \texttt{rule\_stats} và các khung nhìn KPI.
-	\item \textbf{Kiểm tra chất lượng:} Mã \texttt{quality.py} chạy $50$ kiểm tra và ghi \texttt{dq\_report.json} (mục~\ref{sec:dq}).
-	\item \textbf{Công bố (\textit{publish}):} Mã \texttt{pipeline.py} chỉ thay \texttt{hc.duckdb} bằng tập tin tạm khi mọi bước chạy xong và mọi kiểm tra đều đạt.
+	\item \textbf{Trích xuất vào staging:} $8$ tập tin Kaggle và nguồn ngày mô phỏng được đọc vào lược đồ \texttt{staging}. Giai đoạn này chỉ lấy cột cần dùng và ép kiểu an toàn, nên dữ liệu sai kiểu thành giá trị rỗng thay vì làm dừng quy trình.
+	\item \textbf{Làm sạch và gộp:} Hồ sơ được làm sạch theo $10$ quy tắc R1--R10 trình bày ở phần sau của mục này. Các bảng con (bureau, hồ sơ trước, trả góp, \ldots) được gộp về một dòng mỗi khách, kèm độ lệch ngày so với ngày mốc.
+	\item \textbf{Nạp mô hình đa chiều:} Chiều được nạp trước, gồm sáu chiều từ \texttt{staging} và hai chiều của DSS từ cấu hình; sau đó tới hai bảng sự kiện chính. Hai bảng sự kiện của DSS được tạo rỗng để bước chấm điểm ghi vào. Lớp \texttt{mart} gồm các khung nhìn phân tích và KPI, đọc trực tiếp từ \texttt{dw}.
+	\item \textbf{Kiểm tra và công bố:} Cổng chất lượng chạy $50$ kiểm tra (mục~\ref{sec:dq}). Bản dựng tạm chỉ thay kho đang phục vụ khi mọi giai đoạn chạy xong và mọi kiểm tra đều đạt; nếu không, kho cũ được giữ nguyên.
 \end{enumerate}
-Với tùy chọn \texttt{-{}-score}, sau bước công bố, ETL chạy tiếp \texttt{hcdw train} và \texttt{hcdw score}; cả quy trình mất khoảng $1{,}5$ phút. Hai bước này được trình bày ở Chương~\ref{part:ch4}.
+Sau khi công bố, hệ thống có thể chạy tiếp huấn luyện và chấm điểm; cả chuỗi mất khoảng $1{,}5$ phút. Hai bước này được trình bày ở Chương~\ref{part:ch4}.
 
 Hình~\ref{fig:data_lineage} cho thấy mỗi bảng trong kho đến từ nguồn nào. Dữ liệu đi từ tập tin Kaggle và nguồn mô phỏng, qua \texttt{staging} và các bảng gộp, tới các bảng của mô hình đa chiều.
 
@@ -356,62 +261,24 @@ Hình~\ref{fig:data_lineage} cho thấy mỗi bảng trong kho đến từ ngu�
 \end{figure}
 
 \subsection{Quy tắc làm sạch dữ liệu}
-Mã \texttt{src/hcdw/etl/clean.py} cài đặt $10$ quy tắc làm sạch:
+Bước làm sạch áp dụng $10$ quy tắc:
 \begin{enumerate}[label=\textit{R\arabic*}, topsep=0pt, itemsep=1pt, leftmargin=*]
-	\item \textbf{Giá trị dị biệt:} \mintinline[fontsize=\small]{sql}|DAYS_EMPLOYED = 365243| được đổi thành \mintinline[fontsize=\small]{sql}|NULL| và bật cờ \texttt{is\_employed\_anomaly}.
-	\item \textbf{Giá trị rỗng:} Các giá trị \mintinline[fontsize=\small]{sql}|'XNA'|, \mintinline[fontsize=\small]{sql}|'XAP'|, \mintinline[fontsize=\small]{sql}|'Unknown'| và chuỗi rỗng được quy về \mintinline[fontsize=\small]{sql}|'Unknown'|.
-	\item \textbf{Giới tính:} Giá trị \texttt{CODE\_GENDER} ngoài $\{M, F\}$ được quy về \mintinline[fontsize=\small]{sql}|'Unknown'|.
+	\item \textbf{Giá trị dị biệt:} \lstinline[basicstyle=\ttfamily\small]|DAYS_EMPLOYED = 365243| được đổi thành \lstinline[basicstyle=\ttfamily\small]|NULL| và bật cờ \texttt{is\_employed\_anomaly}.
+	\item \textbf{Giá trị rỗng:} Các giá trị \lstinline[basicstyle=\ttfamily\small]|'XNA'|, \lstinline[basicstyle=\ttfamily\small]|'XAP'|, \lstinline[basicstyle=\ttfamily\small]|'Unknown'| và chuỗi rỗng được quy về \lstinline[basicstyle=\ttfamily\small]|'Unknown'|.
+	\item \textbf{Giới tính:} Giá trị \texttt{CODE\_GENDER} ngoài $\{M, F\}$ được quy về \lstinline[basicstyle=\ttfamily\small]|'Unknown'|.
 	\item \textbf{Ngoại lai thu nhập:} Thu nhập trên phân vị $99{,}9\%$ được gắn cờ \texttt{is\_income\_outlier}; các tỷ lệ dùng thu nhập đã cắt ngọn.
-	\item \textbf{Quy đổi năm:} \mintinline[fontsize=\small]{sql}|age_years = -DAYS_BIRTH / 365.25| và \mintinline[fontsize=\small]{sql}|years_employed = -DAYS_EMPLOYED / 365.25|.
-	\item \textbf{Chia nhóm:} Nhóm tuổi và khung thu nhập lấy theo \texttt{configs/settings.yaml}, ví dụ nhóm tuổi \mintinline[fontsize=\small]{sql}|'18-24'| và khung thu nhập \mintinline[fontsize=\small]{sql}|'<100k'|.
-	\item \textbf{Tỷ lệ:} \mintinline[fontsize=\small]{sql}|debt_to_income = annuity / income|, cùng với \texttt{credit\_to\_income} và \texttt{credit\_to\_goods}.
+	\item \textbf{Quy đổi năm:} \lstinline[basicstyle=\ttfamily\small]|age_years = -DAYS_BIRTH / 365.25| và \lstinline[basicstyle=\ttfamily\small]|years_employed = -DAYS_EMPLOYED / 365.25|.
+	\item \textbf{Chia nhóm:} Nhóm tuổi và khung thu nhập lấy theo cấu hình, ví dụ nhóm tuổi \lstinline[basicstyle=\ttfamily\small]|'18-24'| và khung thu nhập \lstinline[basicstyle=\ttfamily\small]|'<100k'|.
+	\item \textbf{Tỷ lệ:} \lstinline[basicstyle=\ttfamily\small]|debt_to_income = annuity / income|, cùng với \texttt{credit\_to\_income} và \texttt{credit\_to\_goods}.
 	\item \textbf{Điểm tín dụng ngoài:} \texttt{ext\_source\_mean} là trung bình các điểm \texttt{EXT\_SOURCE\_1..3} có giá trị.
 	\item \textbf{Nhóm phụ:} Quy tắc này sinh \texttt{appr\_hour\_band}, \texttt{population\_density\_band} và đổi các cờ $0/1$ sang kiểu logic.
-	\item \textbf{Hạng vùng:} Hạng vùng ngoài khoảng $1$--$3$ được đổi thành \mintinline[fontsize=\small]{sql}|NULL|; \texttt{application\_test.csv} có một giá trị $-1$.
+	\item \textbf{Hạng vùng:} Hạng vùng ngoài khoảng $1$--$3$ được đổi thành \lstinline[basicstyle=\ttfamily\small]|NULL|; \texttt{application\_test.csv} có một giá trị $-1$.
 \end{enumerate}
 
 Mã nguồn~\ref{py:clean_application} trích nguyên văn các dòng $79$--$108$ của \texttt{src/hcdw/etl/clean.py}, gồm các quy tắc R1, R4--R8.
 
-\begin{listing}[H]
-	\footnotesize
-	\begin{minted}[linenos, breaklines, firstnumber=79]{python}
-    # R1 + R5: ages and employment length
-    days_emp = df["days_employed"]
-    out["is_employed_anomaly"] = (days_emp == sentinel).fillna(False).astype(bool)
-    days_emp = days_emp.where(days_emp != sentinel)
-    out["years_employed"] = (-days_emp / 365.25).clip(lower=0)
-    out["age_years"] = -df["days_birth"] / 365.25
-
-    # R4: income outliers
-    income = df["amt_income_total"].astype(float)
-    cap = float(income.quantile(float(cfg["income_outlier_quantile"])))
-    out["amt_income_total"] = income
-    out["is_income_outlier"] = (income > cap).fillna(False).astype(bool)
-    income_capped = income.clip(upper=cap)
-
-    # R6: buckets
-    out["age_bucket"] = _bucket(out["age_years"], *settings.bucket("age_years"))
-    out["income_bracket"] = _bucket(income, *settings.bucket("income"))
-
-    # Amounts + R7 ratios
-    out["amt_credit"] = df["amt_credit"]
-    out["amt_annuity"] = df["amt_annuity"]
-    out["amt_goods_price"] = df["amt_goods_price"]
-    out["debt_to_income"] = df["amt_annuity"] / income_capped
-    out["credit_to_income"] = df["amt_credit"] / income_capped
-    out["credit_to_goods"] = df["amt_credit"] / df["amt_goods_price"].replace(0, np.nan)
-
-    # R8
-    for c in ("ext_source_1", "ext_source_2", "ext_source_3"):
-        out[c] = df[c]
-    out["ext_source_mean"] = df[["ext_source_1", "ext_source_2", "ext_source_3"]].mean(axis=1, skipna=True)
-\end{minted}
-	\caption{Trích đoạn hàm \texttt{clean\_application}}
-	\label{py:clean_application}
-\end{listing}
-
 \subsection{Gộp quan hệ một--nhiều thành hồ sơ tín dụng}
-Tập tin \texttt{src/sql/transform/10\_agg\_credit\_profile.sql} gộp các bảng con về một dòng mỗi khách:
+Bước gộp đưa các bảng con về một dòng mỗi khách:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{\texttt{bureau\_balance}:} $27{,}3$ triệu dòng được gộp thành $817.395$ dòng trong \texttt{agg\_bureau\_balance}, mỗi dòng là trạng thái trễ hạn tối đa và số tháng có báo cáo của một khoản tín dụng ngoài.
 	\item \textbf{\texttt{bureau}:} $1{,}7$ triệu dòng được gộp thành $305.811$ khách trong \texttt{agg\_bureau}. Cờ \texttt{has\_current\_overdue} chỉ xét các khoản đang hoạt động.
@@ -422,30 +289,6 @@ Tập tin \texttt{src/sql/transform/10\_agg\_credit\_profile.sql} gộp các b�
 \end{itemize}
 
 Mã nguồn~\ref{sql:agg_credit} trích nguyên văn các dòng $16$--$31$ của tập tin trên, phần gộp bảng \texttt{bureau}.
-
-\begin{listing}[H]
-	\footnotesize
-	\begin{minted}[linenos, breaklines, firstnumber=16]{sql}
-CREATE OR REPLACE TABLE staging.agg_bureau AS
-SELECT
-    b.sk_id_curr,
-    COUNT(*)                                                          AS cnt_bureau_total,
-    COUNT(*) FILTER (WHERE b.credit_active = 'Active')                AS cnt_bureau_active,
-    COUNT(*) FILTER (WHERE b.credit_active = 'Bad debt')              AS cnt_bureau_bad_debt,
-    SUM(CASE WHEN b.credit_active = 'Active' THEN b.amt_credit_sum_debt END) AS sum_active_debt,
-    SUM(b.amt_credit_sum_overdue)                                     AS sum_overdue,
-    MAX(b.credit_day_overdue)                                         AS max_credit_day_overdue,
-    -- "currently overdue" only makes sense for credits that are still open
-    SUM(b.amt_credit_sum_overdue) FILTER (WHERE b.credit_active = 'Active') AS sum_active_overdue,
-    MAX(b.credit_day_overdue) FILTER (WHERE b.credit_active = 'Active')     AS max_active_day_overdue,
-    MAX(bb.max_status)                                                AS max_bb_status
-FROM staging.bureau b
-LEFT JOIN staging.agg_bureau_balance bb USING (sk_id_bureau)
-GROUP BY b.sk_id_curr;
-\end{minted}
-	\caption{Truy vấn gộp lịch sử tín dụng ngoài theo khách hàng}
-	\label{sql:agg_credit}
-\end{listing}
 
 \subsection{Ánh xạ cột từ nguồn sang kho dữ liệu}
 
@@ -459,25 +302,25 @@ GROUP BY b.sk_id_curr;
 		\textbf{Nguồn}                                                            & \textbf{Đích}                                                                                                                 & \textbf{Quy tắc}                                                                                                                    \\
 		\midrule
 		\texttt{SK\_ID\_CURR}                                                     & \texttt{fact\_loan\_application.}\allowbreak\texttt{application\_id}, \texttt{dim\_customer.}\allowbreak\texttt{sk\_id\_curr} & Khóa tự nhiên của hồ sơ.                                                                                                            \\
-		\texttt{TARGET}                                                           & \texttt{fact\_loan\_application.}\allowbreak\texttt{target}                                                                   & Hồ sơ mới mang \mintinline[fontsize=\footnotesize]{sql}|NULL|.                                                                      \\
+		\texttt{TARGET}                                                           & \texttt{fact\_loan\_application.}\allowbreak\texttt{target}                                                                   & Hồ sơ mới mang \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|.                                                                      \\
 		\texttt{AMT\_INCOME\_TOTAL}                                               & \texttt{fact.amt\_income}, \texttt{dim\_customer.}\allowbreak\texttt{income\_bracket}                                         & R4, R6.                                                                                                                             \\
 		\texttt{AMT\_ANNUITY} / \texttt{AMT\_INCOME\_TOTAL}                       & \texttt{fact.debt\_to\_income}                                                                                                & R7, dùng thu nhập đã cắt ngọn.                                                                                                      \\
 		\texttt{DAYS\_BIRTH}                                                      & \texttt{dim\_customer.age\_years}, \texttt{age\_bucket}                                                                       & R5, R6.                                                                                                                             \\
 		\texttt{DAYS\_EMPLOYED}                                                   & \texttt{dim\_customer.}\allowbreak\texttt{years\_employed}, \texttt{is\_employed\_anomaly}                                    & R1, R5.                                                                                                                             \\
 		\texttt{APPLICATION\_DATE} (mô phỏng)                                     & \texttt{fact\_loan\_application.}\allowbreak\texttt{application\_date\_key}                                                   & Tra theo \texttt{dim\_time}; không có nguồn thì dùng ngày mốc.                                                                      \\
-		\texttt{OUTCOME\_DATE} (mô phỏng)                                         & \texttt{fact\_loan\_application.}\allowbreak\texttt{outcome\_date\_key}                                                       & Rỗng thì là \mintinline[fontsize=\footnotesize]{sql}|NULL| (hồ sơ mới).                                                             \\
+		\texttt{OUTCOME\_DATE} (mô phỏng)                                         & \texttt{fact\_loan\_application.}\allowbreak\texttt{outcome\_date\_key}                                                       & Rỗng thì là \lstinline[basicstyle=\ttfamily\footnotesize]|NULL| (hồ sơ mới).                                                             \\
 		\texttt{bureau.DAYS\_CREDIT}                                              & \texttt{fact\_bureau\_credit.}\allowbreak\texttt{open\_date\_key}                                                             & Ngày nộp hồ sơ của khách cộng \texttt{DAYS\_CREDIT}, tra theo \texttt{dim\_time.day\_offset}.                                       \\
-		\texttt{bureau.}\allowbreak\texttt{DAYS\_ENDDATE\_FACT}                   & \texttt{fact\_bureau\_credit.}\allowbreak\texttt{close\_date\_key}, \texttt{credit\_duration\_days}                           & Ngày nộp hồ sơ cộng \texttt{DAYS\_ENDDATE\_FACT}; \mintinline[fontsize=\footnotesize]{sql}|NULL| nếu ngoài lịch hoặc trước ngày mở. \\
-		\texttt{CREDIT\_ACTIVE}, \texttt{CREDIT\_TYPE}, \texttt{CREDIT\_CURRENCY} & \texttt{dim\_bureau\_category}                                                                                                & Giá trị \mintinline[fontsize=\footnotesize]{sql}|NULL| quy về \mintinline[fontsize=\footnotesize]{sql}|'Unknown'|.                  \\
-		Có bản ghi \texttt{bureau}, khoản đang hoạt động quá hạn                  & \texttt{dim\_credit\_history.}\allowbreak\texttt{credit\_history\_status}                                                     & Biểu thức \mintinline[fontsize=\footnotesize]{sql}|CASE| trong \texttt{10\_agg\_credit\_profile.sql}.                               \\
-		Mục \texttt{dss} của \texttt{configs/settings.yaml}                       & \texttt{dim\_risk\_grade}, \texttt{dim\_rule}                                                                                 & Nạp bằng tham số, không nối chuỗi.                                                                                                  \\
+		\texttt{bureau.}\allowbreak\texttt{DAYS\_ENDDATE\_FACT}                   & \texttt{fact\_bureau\_credit.}\allowbreak\texttt{close\_date\_key}, \texttt{credit\_duration\_days}                           & Ngày nộp hồ sơ cộng \texttt{DAYS\_ENDDATE\_FACT}; \lstinline[basicstyle=\ttfamily\footnotesize]|NULL| nếu ngoài lịch hoặc trước ngày mở. \\
+		\texttt{CREDIT\_ACTIVE}, \texttt{CREDIT\_TYPE}, \texttt{CREDIT\_CURRENCY} & \texttt{dim\_bureau\_category}                                                                                                & Giá trị \lstinline[basicstyle=\ttfamily\footnotesize]|NULL| quy về \lstinline[basicstyle=\ttfamily\footnotesize]|'Unknown'|.                  \\
+		Có bản ghi \texttt{bureau}, khoản đang hoạt động quá hạn                  & \texttt{dim\_credit\_history.}\allowbreak\texttt{credit\_history\_status}                                                     & Biểu thức \lstinline[basicstyle=\ttfamily\footnotesize]|CASE| trong \texttt{10\_agg\_credit\_profile.sql}.                               \\
+		Cấu hình của DSS                       & \texttt{dim\_risk\_grade}, \texttt{dim\_rule}                                                                                 & Nạp bằng tham số, không nối chuỗi.                                                                                                  \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
 \section{Chất lượng dữ liệu}
 \label{sec:dq}
-Mã \texttt{src/hcdw/etl/quality.py} chạy $50$ kiểm tra trên $12$ bảng của lược đồ \texttt{dw} và ghi kết quả vào \texttt{data/warehouse/dq\_report.json}. Bảng~\ref{tab:dq-results} gom các kiểm tra theo nhóm. Trên dữ liệu thật, cả $50$ kiểm tra đều đạt.
+Cổng chất lượng chạy $50$ kiểm tra trên $12$ bảng của lược đồ \texttt{dw}; kết quả được lưu thành một báo cáo chất lượng đi kèm mỗi bản dựng. Bảng~\ref{tab:dq-results} gom các kiểm tra theo nhóm. Trên dữ liệu thật, cả $50$ kiểm tra đều đạt.
 
 \begin{table}[H]
 	\centering
@@ -488,8 +331,8 @@ Mã \texttt{src/hcdw/etl/quality.py} chạy $50$ kiểm tra trên $12$ bảng c�
 		\toprule
 		\textbf{Nhóm}       & \textbf{Số kiểm tra} & \textbf{Nội dung}                                                                                                                                                                                                             & \textbf{Kết quả trên dữ liệu thật}                             \\
 		\midrule
-		Khóa chính          & $12$                 & Khóa chính không trùng, không \mintinline[fontsize=\footnotesize]{sql}|NULL| trên mọi bảng \texttt{dw}.                                                                                                                       & $0$ trùng, $0$ \mintinline[fontsize=\footnotesize]{sql}|NULL|. \\
-		Khóa ngoại          & $17$                 & Không có dòng mồ côi; khóa ngoại cho phép \mintinline[fontsize=\footnotesize]{sql}|NULL| thì bỏ qua giá trị \mintinline[fontsize=\footnotesize]{sql}|NULL|.                                                                   & $0$ dòng mồ côi.                                               \\
+		Khóa chính          & $12$                 & Khóa chính không trùng, không \lstinline[basicstyle=\ttfamily\footnotesize]|NULL| trên mọi bảng \texttt{dw}.                                                                                                                       & $0$ trùng, $0$ \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|. \\
+		Khóa ngoại          & $17$                 & Không có dòng mồ côi; khóa ngoại cho phép \lstinline[basicstyle=\ttfamily\footnotesize]|NULL| thì bỏ qua giá trị \lstinline[basicstyle=\ttfamily\footnotesize]|NULL|.                                                                   & $0$ dòng mồ côi.                                               \\
 		Đầy đủ              & $2$                  & Số dòng của hai bảng sự kiện chính bằng số dòng nạp được ở \texttt{staging}.                                                                                                                                                  & $356.255$ và $1.716.428$ dòng ở cả hai phía.                   \\
 		Đối soát            & $2$                  & Tổng \texttt{AMT\_CREDIT} và tổng \texttt{AMT\_CREDIT\_SUM} ở \texttt{staging} bằng ở bảng sự kiện.                                                                                                                           & $209{,}4$ tỷ (đơn vị tiền gốc) và $609{,}3$ tỷ ở cả hai phía.  \\
 		Nghiệp vụ           & $1$                  & \texttt{TARGET} chỉ có ở khoản vay lịch sử.                                                                                                                                                                                   & $0$ hồ sơ mới có \texttt{TARGET}.                              \\
@@ -500,15 +343,14 @@ Mã \texttt{src/hcdw/etl/quality.py} chạy $50$ kiểm tra trên $12$ bảng c�
 	\end{tabular}
 \end{table}
 
-Khi ETL chạy, hai bảng sự kiện của DSS còn rỗng nên các kiểm tra DSS đạt mặc nhiên. Lệnh \texttt{hcdw score} chạy lại cả bộ kiểm tra sau khi chấm điểm. Ngoài ra, các ràng buộc khóa chính, khóa ngoại, \mintinline[fontsize=\small]{sql}|CHECK| và \mintinline[fontsize=\small]{sql}|NOT NULL| trong DDL chặn dữ liệu sai ngay lúc nạp.
+Khi ETL chạy, hai bảng sự kiện của DSS còn rỗng nên các kiểm tra DSS đạt mặc nhiên. Bước chấm điểm chạy lại cả bộ kiểm tra sau khi ghi kết quả. Ngoài ra, các ràng buộc khóa chính, khóa ngoại, \lstinline[basicstyle=\ttfamily\small]|CHECK| và \lstinline[basicstyle=\ttfamily\small]|NOT NULL| trong DDL chặn dữ liệu sai ngay lúc nạp.
 
 \medskip
 
 Kết quả kiểm tra là cổng công bố của kho. Nếu một bước lỗi hoặc một kiểm tra không đạt, ETL dừng trước bước thay kho:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Kho đang dùng:} Tập tin \texttt{hc.duckdb} được giữ nguyên, nên trang web vẫn đọc kho đang dùng.
-	\item \textbf{Tập tin tạm:} Tập tin \texttt{hc.duckdb.building} bị xóa.
-	\item \textbf{Báo cáo:} Khi cổng kiểm tra chất lượng không đạt, tập tin \texttt{dq\_report.json} vẫn được ghi với trường \texttt{published} mang giá trị \texttt{false} (nếu lỗi xảy ra ở các bước trước bước kiểm tra thì chưa sinh báo cáo).
-	\item \textbf{Mã thoát:} Lệnh kết thúc với mã $1$, nên một kịch bản tự động có thể phát hiện lỗi.
+	\item \textbf{Kho đang dùng:} Được giữ nguyên, nên trang web vẫn đọc kho cũ; bản dựng tạm bị xóa.
+	\item \textbf{Báo cáo:} Nếu lỗi nằm ở cổng chất lượng, báo cáo chất lượng vẫn được ghi và đánh dấu là chưa công bố.
+	\item \textbf{Mã thoát:} Quy trình kết thúc với mã lỗi, nên một kịch bản tự động có thể phát hiện lỗi.
 \end{itemize}
 \endgroup

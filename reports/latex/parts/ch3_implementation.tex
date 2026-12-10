@@ -4,11 +4,11 @@
 \begingroup
 \sloppy
 
-Chương này trình bày kiến trúc của hệ thống, luồng xử lý một truy vấn phân tích, sáu kịch bản truy vấn OLAP và các trang phân tích trên web. Kho dữ liệu dùng trong chương là kho đã mô tả ở Chương~\ref{part:ch2}.
+Chương này trình bày kiến trúc của hệ thống, luồng xử lý một truy vấn phân tích, sáu kịch bản truy vấn OLAP và các trang phân tích trên web. Kho dữ liệu dùng trong chương là kho đã mô tả ở Chương~\ref{part:ch2}. Chương cũng trình bày cửa nạp dữ liệu theo lô, hai engine xử lý DuckDB và Spark, công cụ kiểm thử nguồn và kết quả kiểm thử hiệu năng.
 
 \section{Kiến trúc và công nghệ}
 \label{sec:architecture}
-Hệ thống chia thành hai phần. Phần ngoại tuyến (\textit{offline}) dựng kho, huấn luyện mô hình và chấm điểm hàng loạt. Phần phục vụ (\textit{serving}) trả lời trang web từ kho và mô hình đã lưu. Hình~\ref{fig:system_architecture} cho thấy hai phần này và dữ liệu đi giữa chúng.
+Hệ thống gồm hai phần nối với nhau qua kho dữ liệu. Phần ngoại tuyến (\textit{offline}) dựng kho và mô hình; phần phục vụ (\textit{serving}) chỉ đọc những gì phần ngoại tuyến đã công bố. Vì hai phần chỉ gặp nhau ở kho và mô hình đã lưu, phía dựng có thể chạy lại hoặc đổi engine mà không ảnh hưởng phía phục vụ. Hình~\ref{fig:system_architecture} cho thấy các thành phần và dữ liệu đi giữa chúng.
 
 \begin{figure}[H]
 	\centering
@@ -18,18 +18,19 @@ Hệ thống chia thành hai phần. Phần ngoại tuyến (\textit{offline}) d
 \end{figure}
 
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Phần ngoại tuyến:} Giao diện dòng lệnh \texttt{hcdw} có ba lệnh chính. Lệnh \texttt{hcdw etl} dựng kho từ $8$ tập tin Kaggle và nguồn ngày mô phỏng. Lệnh \texttt{hcdw train} huấn luyện mô hình, còn \texttt{hcdw score} ghi kết quả chấm điểm vào kho. Lệnh \texttt{hcdw etl -{}-score} chạy cả ba bước trong khoảng $1{,}5$ phút.
-	\item \textbf{Kho dữ liệu:} Kho là một tập tin DuckDB \texttt{hc.duckdb} với ba lược đồ \texttt{staging}, \texttt{dw} và \texttt{mart}. DuckDB lưu theo cột, xử lý theo vectơ và không cần chạy máy chủ riêng. MotherDuck là bản sao trên đám mây, không bắt buộc, giúp cả nhóm truy vấn mà không phải tải dữ liệu.
-	\item \textbf{Phần phục vụ:} Lệnh \texttt{hcdw serve} chạy API FastAPI tại \texttt{/api/*} và ứng dụng React một trang. API mở kho ở chế độ chỉ đọc và đọc mô hình đã lưu trong \texttt{models/}.
-	\item \textbf{Mã dùng chung:} Hai phần dùng chung \texttt{src/dss/features.py}, \texttt{grading.py} và \texttt{rules.py}. Vì vậy chấm hàng loạt và chấm một hồ sơ cho cùng kết quả.
+	\item \textbf{Tầng nạp và dựng kho (ngoại tuyến):} Dữ liệu từ $8$ tập tin Kaggle và một nguồn mô phỏng phát sinh hồ sơ theo ngày đi vào hệ thống theo lô qua cửa nạp. Worker dựng kho qua data lake bằng DuckDB hoặc Spark (mục~\ref{sec:ingest} và~\ref{sec:engines}); kho mới chỉ thay kho cũ khi đạt mọi kiểm tra chất lượng.
+	\item \textbf{Tầng mô hình (ngoại tuyến):} Mô hình được huấn luyện từ kho và lưu thành tệp có phiên bản. Bước chấm điểm hàng loạt ghi kết quả ngược vào kho, nên kết quả thẩm định cũng là dữ liệu truy vấn được như mọi bảng khác. Cả chuỗi dựng kho, huấn luyện và chấm điểm mất khoảng $1{,}5$ phút.
+	\item \textbf{Kho dữ liệu (ranh giới giữa hai phần):} Kho là một cơ sở dữ liệu DuckDB nhúng, chia ba lớp: \texttt{staging} nhận dữ liệu đã làm sạch, \texttt{dw} giữ mô hình chiều, \texttt{mart} giữ các bảng phục vụ phân tích. DuckDB lưu theo cột và không cần máy chủ riêng, phù hợp với khối lượng phân tích của đề tài. MotherDuck là bản sao tùy chọn trên đám mây để cả nhóm cùng truy vấn.
+	\item \textbf{Tầng phục vụ:} API đọc kho ở chế độ chỉ đọc và nạp mô hình đã lưu; ứng dụng web một trang chỉ giao tiếp với API. Phía phục vụ không ghi vào kho, nên việc dựng kho không cản trở người dùng.
+	\item \textbf{Logic quyết định dùng chung:} Phần tạo đặc trưng, xếp hạng rủi ro và luật nghiệp vụ là một module dùng chung cho cả chấm hàng loạt và chấm từng hồ sơ qua API. Cùng một hồ sơ vì vậy luôn nhận cùng một kết luận, dù được chấm theo đường nào.
 \end{itemize}
 
 \subsection{Cơ chế vận hành}
 Ba cơ chế giữ cho hệ thống ổn định và an toàn:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Công bố nguyên tử:} ETL ghi vào tập tin tạm và chỉ thay kho đang dùng khi mọi kiểm tra chất lượng đều đạt (mục~\ref{sec:dq}). DuckDB chỉ cho một tiến trình ghi, nên cần tắt \texttt{hcdw serve} trước khi chạy \texttt{hcdw etl} hoặc \texttt{hcdw score}.
-	\item \textbf{An toàn truy vấn:} Trình duyệt không bao giờ gửi câu SQL. API kiểm tra tên chiều và tên thước đo theo danh sách cho phép \texttt{DIMENSIONS} và \texttt{MEASURES}, còn giá trị lọc đi qua tham số gán.
-	\item \textbf{Bộ nhớ đệm:} Kho là ảnh chụp tĩnh cho tới lần ETL sau, nên các truy vấn của \textbf{Overview}, \textbf{Grades \& model}, \textbf{Rules}, \textbf{SQL queries} và phần số liệu tổng thể của \textbf{Explorer} được nhớ bằng \texttt{lru\_cache}. Truy vấn khối dữ liệu của \textbf{Analytics} không dùng bộ nhớ đệm.
+	\item \textbf{Công bố nguyên tử:} ETL ghi vào tập tin tạm và chỉ thay kho đang dùng khi mọi kiểm tra chất lượng đều đạt (mục~\ref{sec:dq}). DuckDB chỉ cho một tiến trình ghi, nên các bước ghi kho (dựng kho, chấm điểm) không chạy đồng thời với phía phục vụ.
+	\item \textbf{An toàn truy vấn:} Trình duyệt chỉ gửi tên chiều và thước đo, không bao giờ gửi câu SQL. API đối chiếu với danh sách cho phép rồi tự dựng truy vấn, giá trị lọc luôn đi qua tham số.
+	\item \textbf{Bộ nhớ đệm:} Kho là ảnh chụp tĩnh giữa hai lần công bố, nên các truy vấn tổng quan được nhớ đệm phía API. Riêng truy vấn khối dữ liệu tương tác thì không, vì tổ hợp tham số quá lớn.
 \end{itemize}
 
 \begin{table}[H]
@@ -42,18 +43,142 @@ Ba cơ chế giữ cho hệ thống ổn định và an toàn:
 		\textbf{Tầng}     & \textbf{Công nghệ}                             & \textbf{Vai trò}                                                                                                 \\
 		\midrule
 		Lưu trữ và OLAP   & DuckDB (tập tin cục bộ), MotherDuck (tùy chọn) & Lưu bảng chiều, bảng sự kiện và khung nhìn; thực thi truy vấn tổng hợp.                                          \\
-		ETL               & Python 3.11+, pandas, DuckDB SQL, Typer        & Đọc CSV, làm sạch, gộp, nạp kho và cung cấp giao diện dòng lệnh \texttt{hcdw}.                                   \\
+		ETL               & Python 3.11+, pandas, DuckDB SQL, Typer        & Đọc dữ liệu nguồn, làm sạch, gộp và nạp kho; điều phối các bước của phần ngoại tuyến.                                   \\
+		Xử lý phân tán    & PySpark 3.5 (Spark SQL), Java 17               & Engine thứ hai, dựng data lake bronze, silver, gold bằng cùng SQL với DuckDB.                                   \\
+		Data lake         & Parquet (pyarrow)                              & Lưu các tầng bronze, silver, quarantine và gold, chia phân vùng theo lô.                                         \\
 		Dịch vụ           & FastAPI, Uvicorn, pydantic                     & Cung cấp API JSON, kiểm tra yêu cầu và tham số hóa truy vấn.                                                     \\
 		Giao diện         & React 18, TypeScript, Tailwind CSS, Recharts   & Vẽ biểu đồ, bảng và các sơ đồ thiết kế.                                                                          \\
 		Hỗ trợ quyết định & LightGBM, scikit-learn, SHAP                   & Ước lượng xác suất vỡ nợ, hiệu chỉnh bằng hồi quy đơn điệu (\textit{isotonic regression}) và giải thích kết quả. \\
 		Kiểm thử          & pytest                                         & Kiểm thử ETL, API và DSS; báo cáo chất lượng sau mỗi lần chạy.                                                   \\
+		Kiểm thử nguồn    & Streamlit, httpx                               & Source Simulator gửi hồ sơ tổng hợp qua cửa nạp và đối chiếu kết quả với mong đợi.                              \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
+\section{Nạp dữ liệu theo lô}
+\label{sec:ingest}
+Dữ liệu vào kho theo từng lô (\textit{batch}) qua một cửa nạp duy nhất. Thiết kế tách việc \textit{nhận} dữ liệu khỏi việc \textit{xử lý} dữ liệu: cửa nạp chỉ nhận và cất lô, còn một tiến trình riêng (worker) dựng kho từ các lô. Mỗi lô là một đơn vị kiểm soát: lô được xử lý, công bố hoặc từ chối độc lập với các lô khác, và kho đang phục vụ chỉ được thay khi bản dựng mới đạt mọi kiểm tra chất lượng. Hình~\ref{fig:ingest_flow} cho thấy đường đi của một lô.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}[
+			font=\footnotesize,
+			node distance=8mm and 13mm,
+			box/.style={draw=black!70, rounded corners=2pt, fill=black!4, align=center, minimum height=11mm, text width=26mm},
+			store/.style={box, fill=white, dashed},
+			arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+			lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}
+		]
+		\node[box]  (src)   {Hệ thống nguồn\\{\scriptsize kể cả công cụ kiểm thử}};
+		\node[box, right=of src]  (gate)  {Cửa nạp\\{\scriptsize kiểm tra từng tập tin}};
+		\node[store, right=of gate] (land)  {Landing\\{\scriptsize lô và trạng thái lô}};
+		\node[box, right=of land]  (wk)    {Worker\\{\scriptsize xử lý tuần tự từng lô}};
+		\node[box, below=10mm of wk, text width=30mm] (build) {Dựng kho bằng engine\\Chấm điểm\\Kiểm tra chất lượng};
+		\node[box, left=of build]  (pub)   {Công bố kho mới\\{\scriptsize commit lô vào lake}};
+		\node[box, left=of pub]    (api)   {API và web\\{\scriptsize đọc kho đã công bố}};
+		\node[box, below=10mm of build, text width=30mm] (rej) {Từ chối lô\\{\scriptsize hoàn tác lake, giữ kho cũ}};
+		\node[store, left=of rej, text width=62mm] (log) {Nhật ký từng lần chạy, hiển thị trên trang \textbf{Pipeline}};
+
+		\draw[arr] (src) -- node[lbl, above=1mm] {gửi lô} (gate);
+		\draw[arr] (gate) -- node[lbl, above=1mm] {lô hợp lệ} (land);
+		\draw[arr] (land) -- node[lbl, above=1mm] {lô chờ} (wk);
+		\draw[arr] (wk) -- (build);
+		\draw[arr] (build) -- node[lbl, above=1mm] {đạt} (pub);
+		\draw[arr] (pub) -- (api);
+		\draw[arr] (build) -- node[lbl, right=1mm] {không đạt} (rej);
+		\draw[arr, dashed] (build.south west) -- (log.north east);
+	\end{tikzpicture}
+	\caption{Đường đi của một lô từ hệ thống nguồn tới kho được công bố}
+	\label{fig:ingest_flow}
+\end{figure}
+
+Các nguyên tắc thiết kế chính:
+\begin{itemize}[topsep=0pt, itemsep=1pt]
+	\item \textbf{Một cửa nạp cho mọi nguồn:} Mọi hệ thống nguồn, kể cả công cụ kiểm thử, gửi lô qua cùng một API. Cửa nạp chỉ kiểm tra hình thức của từng tập tin (nguồn có trong danh mục, định dạng đọc được, đủ cột bắt buộc). Kiểm tra từng dòng thuộc về engine ở bước dựng kho.
+	\item \textbf{Landing là hàng đợi bền:} Mỗi lô được cất cùng một bản kê (\textit{manifest}) và trạng thái: đã nhận, đang xử lý, đã công bố hoặc bị từ chối. Lô bị từ chối được giữ lại kèm lý do và không được dùng ở các lần dựng sau.
+	\item \textbf{Xử lý tuần tự, phân biệt lỗi:} Worker xử lý từng lô một, nên lỗi luôn quy được về đúng lô gây ra. Lỗi môi trường (hết bộ nhớ, engine dừng) được thử lại thay vì từ chối lô. Một khóa ghi chung bảo đảm chỉ một tiến trình ghi kho tại một thời điểm.
+	\item \textbf{Hai chế độ dựng:} Chế độ backfill dựng lại kho từ mọi lô đã công bố cộng lô mới. Chế độ incremental chỉ thêm lô mới và tính lại cho nhóm khách hàng mà lô chạm tới; khi trạng thái hiện có không còn dùng được (ví dụ mô hình đã đổi), worker tự chuyển sang backfill.
+	\item \textbf{Công bố nguyên tử và hoàn tác:} Kho mới thay kho cũ trong một bước. Lô bị từ chối được gỡ khỏi data lake, nên lake luôn khớp với tập lô đã công bố.
+	\item \textbf{Quan sát được:} Mỗi lần chạy để lại một nhật ký, hiển thị trên trang Pipeline theo bốn giai đoạn Ingest, Build, Score và Publish.
+\end{itemize}
+
+\paragraph{Kết quả:} Để kiểm chứng chế độ incremental, cùng một lô được dựng hai lần, một lần bằng backfill và một lần bằng incremental, rồi so hai kho. Với cả hai engine, $30/30$ bảng giống hệt nhau, trong khi số hồ sơ phải chấm lại giảm từ $356.255$ xuống $4.895$. Độ trễ từ lúc gửi lô tới lúc công bố được trình bày ở mục~\ref{sec:load-test}.
+
+\section{Hai engine xử lý trên một data lake chung}
+\label{sec:engines}
+Hệ thống dựng kho qua một data lake chung, với hai engine thực thi thay thế được cho nhau: DuckDB và Spark. Ý đồ thiết kế là tách \textit{điều cần làm} khỏi \textit{bộ máy làm việc đó}. Quy tắc làm sạch, phép tổng hợp và bố cục của lake được định nghĩa một lần; mỗi engine chỉ là một bộ máy thực thi các định nghĩa này. Vì vậy hai engine cho cùng một lake và cùng một kho, có thể thay nhau giữa các lô, và mọi tầng sau lake không cần biết engine nào đã chạy.
+
+Data lake lưu dữ liệu dạng Parquet theo ba tầng:
+\begin{itemize}[topsep=0pt, itemsep=1pt]
+	\item \textbf{Bronze} giữ dữ liệu đúng như lúc giao, chia theo lô.
+	\item \textbf{Silver} giữ dữ liệu đã ép kiểu, làm sạch và khử trùng lặp. Dòng không đạt được đưa vào vùng cách ly (quarantine) kèm lý do, phần còn lại của lô vẫn đi tiếp, thay vì một dòng lỗi làm hỏng cả lô.
+	\item \textbf{Gold} giữ $8$ bảng tổng hợp theo khách hàng làm đầu vào cho mô hình.
+\end{itemize}
+Mỗi lô là một phân vùng ở bronze, silver và quarantine, và chỉ thuộc về lake khi đã được \textit{commit}. Cơ chế này là nền cho việc hoàn tác lô bị từ chối và cho chế độ incremental. Hình~\ref{fig:engines_lake} cho thấy hai engine dùng chung những gì.
+
+\begin{figure}[H]
+	\centering
+	\begin{tikzpicture}[
+			font=\footnotesize,
+			node distance=7mm and 11mm,
+			box/.style={draw=black!70, rounded corners=2pt, fill=black!4, align=center, minimum height=11mm},
+			eng/.style={box, fill=black!12, text width=34mm, minimum height=14mm},
+			shared/.style={box, fill=white, text width=42mm, minimum height=7mm},
+			layer/.style={box, fill=white, text width=24mm, minimum height=9mm},
+			arr/.style={-{Stealth[length=2mm]}, draw=black!70},
+			dep/.style={-{Stealth[length=2mm]}, draw=black!55, dashed},
+			lbl/.style={font=\scriptsize, fill=white, inner sep=1pt}
+		]
+		\node[shared] (s2) {Phép tổng hợp (SQL)};
+		\node[shared, above=2mm of s2] (s1) {Quy tắc làm sạch và cách ly};
+		\node[shared, below=2mm of s2] (s3) {Bố cục lake và cơ chế commit};
+		\begin{scope}[on background layer]
+			\node[draw=black!50, dashed, rounded corners=2pt, fit=(s1)(s3), inner sep=2.5mm, label={[font=\scriptsize]above:Định nghĩa dùng chung}] (shared) {};
+		\end{scope}
+		\node[eng, left=of shared]  (duck)  {\textbf{Engine DuckDB}\\{\scriptsize thực thi trong một tiến trình}};
+		\node[eng, right=of shared] (spark) {\textbf{Engine Spark}\\{\scriptsize thực thi phân tán theo task}};
+		\node[box, text width=60mm, above=10mm of shared] (land) {Landing: các lô đã nhận};
+		\draw[arr] (land.west) -| node[lbl, pos=0.75, left=1mm] {đọc lô} (duck.north);
+		\draw[arr] (land.east) -| node[lbl, pos=0.75, right=1mm] {đọc lô} (spark.north);
+		\draw[dep] (shared.west) -- node[lbl, above=1mm] {dùng} (duck.east);
+		\draw[dep] (shared.east) -- node[lbl, above=1mm] {dùng} (spark.west);
+		\node[layer, below=16mm of shared] (silver) {Silver\\{\scriptsize đã làm sạch}};
+		\node[layer, left=of silver]  (bronze) {Bronze\\{\scriptsize như lúc giao}};
+		\node[layer, right=of silver] (gold)   {Gold\\{\scriptsize $8$ bảng tổng hợp}};
+		\node[layer, below=4mm of silver] (quar) {Quarantine\\{\scriptsize dòng bị từ chối}};
+		\draw[arr] (bronze) -- (silver);
+		\draw[arr] (silver) -- (gold);
+		\draw[arr] (silver) -- (quar);
+		\begin{scope}[on background layer]
+			\node[draw=black!70, rounded corners=3pt, fill=black!2, fit=(bronze)(gold)(quar), inner sep=4mm, label={[font=\scriptsize]below right:Data lake (Parquet, phân vùng theo lô, có commit)}] (lake) {};
+		\end{scope}
+		\draw[arr] (duck.south) -- node[lbl, right=1mm] {ghi} (duck.south |- lake.north);
+		\draw[arr] (spark.south) -- node[lbl, left=1mm] {ghi} (spark.south |- lake.north);
+		\node[box, text width=34mm, below=14mm of lake.south -| duck] (contract) {Hợp đồng staging\\{\scriptsize tập bảng cố định}};
+		\node[box, text width=46mm, right=of contract] (wh) {Kho DuckDB\\{\scriptsize staging $\rightarrow$ dw $\rightarrow$ mart}};
+		\node[box, text width=34mm, right=of wh] (app) {DSS, API, web};
+		\draw[arr] (lake.south -| contract.north) -- node[lbl, right=1mm] {nạp} (contract.north);
+		\draw[arr] (contract) -- (wh);
+		\draw[arr] (wh) -- (app);
+	\end{tikzpicture}
+	\caption{Hai engine dùng chung định nghĩa và cùng ghi một data lake}
+	\label{fig:engines_lake}
+\end{figure}
+
+Hình~\ref{fig:engines_lake} thể hiện ba ranh giới của kiến trúc:
+\begin{itemize}[topsep=0pt, itemsep=1pt]
+	\item \textbf{Đầu vào chung:} Hai engine đọc cùng các lô trong landing.
+	\item \textbf{Định nghĩa dùng chung:} Quy tắc làm sạch và cách ly được viết một lần và dịch sang SQL của từng engine. Phép tổng hợp là cùng các câu lệnh SQL mà kho dùng. Bố cục lake và cơ chế commit cũng dùng chung. Engine không chứa logic nghiệp vụ riêng.
+	\item \textbf{Đầu ra chung:} Hợp đồng staging là tập bảng cố định được nạp từ lake vào kho DuckDB. Phía sau hợp đồng chỉ có một đường xử lý, nên phần còn lại của hệ thống không cần biết engine nào đã dựng kho.
+\end{itemize}
+
+Hai engine khác nhau ở cách thực thi. DuckDB xử lý mọi tầng trong một tiến trình. Spark chia việc thành các task và trộn lại dữ liệu giữa các task (\textit{shuffle}); trong đề tài, Spark chạy cục bộ trên một máy.
+
+\paragraph{Kết quả:} Trên cùng dữ liệu, kể cả dữ liệu có dòng lỗi, hai engine cho ra cùng lake và cùng kho ở cả backfill lẫn incremental. Vì lake giống nhau dù engine nào ghi, có thể đổi engine giữa các lô mà worker vẫn dựng tiếp theo chế độ incremental.
+
 \section{Luồng xử lý một truy vấn OLAP}
 \label{sec:request-flow}
-Hình~\ref{fig:flow_request} mô tả điều xảy ra khi người dùng đổi khối dữ liệu trên trang \textbf{Analytics}.
+Hình~\ref{fig:flow_request} mô tả điều xảy ra khi người dùng đổi khối dữ liệu trên trang Analytics.
 
 \begin{figure}[H]
 	\centering
@@ -63,24 +188,24 @@ Hình~\ref{fig:flow_request} mô tả điều xảy ra khi người dùng đổi
 \end{figure}
 
 \begin{enumerate}[topsep=0pt, itemsep=1pt]
-	\item Người dùng thêm một điều kiện lọc, hoặc bấm \textbf{Interval}, $\blacktriangle$/$\blacktriangledown$, $\times$, $+$ hay $\rightleftarrows$. Trạng thái của trang được ghi vào tham số \texttt{?state=} trên URL, nên có thể chia sẻ bằng đường dẫn.
-	\item Tùy phần bị ảnh hưởng, trang gửi $5$ yêu cầu \texttt{POST /api/analytics/cube} (khi đổi bộ lọc \textbf{Cohort}), $3$ yêu cầu (khi đổi \textbf{Interval} cho ba biểu đồ thời gian) hoặc $1$ yêu cầu (khi đổi \textbf{Split by} hay cấu hình bảng \textbf{Cube}); các kết quả đã có trong bộ nhớ đệm phía trình duyệt không phải gửi lại.
+	\item Người dùng thêm một điều kiện lọc, hoặc bấm Interval, $\blacktriangle$/$\blacktriangledown$, $\times$, $+$ hay $\rightleftarrows$. Trạng thái của trang được ghi vào tham số \texttt{?state=} trên URL, nên có thể chia sẻ bằng đường dẫn.
+	\item Tùy phần bị ảnh hưởng, trang gửi $5$ yêu cầu \texttt{POST /api/analytics/cube} (khi đổi bộ lọc Cohort), $3$ yêu cầu (khi đổi Interval cho ba biểu đồ thời gian) hoặc $1$ yêu cầu (khi đổi Split by hay cấu hình bảng Cube); các kết quả đã có trong bộ nhớ đệm phía trình duyệt không phải gửi lại.
 	\item API kiểm tra thân yêu cầu bằng pydantic; sai kiểu dữ liệu thì trả mã $422$.
-	\item Mã \texttt{cube.py} kiểm tra tên chiều và thước đo theo danh sách cho phép, tối đa $2$ chiều hàng và $1$ chiều cột, không lặp chiều; sai thì trả mã $400$.
-	\item API chạy một câu \mintinline[fontsize=\small]{sql}|GROUP BY GROUPING SETS (...)| trên \texttt{mart.v\_application\_wide}. Kết quả gồm các ô, tổng phụ và tổng chung.
-	\item Trình duyệt vẽ lại biểu đồ và bảng. Bấm vào một ô mở trang \textbf{Explorer} với nhóm hồ sơ tương ứng (\textit{drill-through}).
+	\item API kiểm tra tên chiều và thước đo theo danh sách cho phép, tối đa $2$ chiều hàng và $1$ chiều cột, không lặp chiều; sai thì trả mã $400$.
+	\item API chạy một câu \lstinline[basicstyle=\ttfamily\small]|GROUP BY GROUPING SETS (...)| trên \texttt{mart.v\_application\_wide}. Kết quả gồm các ô, tổng phụ và tổng chung.
+	\item Trình duyệt vẽ lại biểu đồ và bảng. Bấm vào một ô mở trang Explorer với nhóm hồ sơ tương ứng (\textit{drill-through}).
 \end{enumerate}
 
 \section{Truy vấn phân tích trực tuyến (OLAP)}
 \label{sec:olap}
 
 \subsection{Khối dữ liệu và các phép OLAP trên trang Analytics}
-Khối dữ liệu của trang \textbf{Analytics} dựa trên khung nhìn \texttt{mart.v\_application\_wide}. Khung nhìn này nối \texttt{fact\_loan\_application} với các bảng chiều và kết quả chấm điểm. Các chiều gồm thuộc tính khách hàng, lịch sử tín dụng, hợp đồng, vùng, hạng, quyết định và phân cấp thời gian năm $\rightarrow$ quý $\rightarrow$ tháng theo ngày nộp hồ sơ. Ngày nộp hồ sơ là dữ liệu mô phỏng (mục~\ref{sec:time}), nên trục thời gian chỉ minh họa phép OLAP, không mang ý nghĩa nghiệp vụ. Hình~\ref{fig:olap_operations} và Bảng~\ref{tab:olap-ui} cho thấy mỗi phép OLAP ứng với điều khiển nào trên giao diện và phần nào của câu SQL.
+Khối dữ liệu của trang Analytics dựa trên khung nhìn \texttt{mart.v\_application\_wide}. Khung nhìn này nối \texttt{fact\_loan\_application} với các bảng chiều và kết quả chấm điểm. Các chiều gồm thuộc tính khách hàng, lịch sử tín dụng, hợp đồng, vùng, hạng, quyết định và phân cấp thời gian năm $\rightarrow$ quý $\rightarrow$ tháng theo ngày nộp hồ sơ. Ngày nộp hồ sơ là dữ liệu mô phỏng (mục~\ref{sec:time}), nên trục thời gian chỉ minh họa phép OLAP, không mang ý nghĩa nghiệp vụ. Hình~\ref{fig:olap_operations} và Bảng~\ref{tab:olap-ui} cho thấy mỗi phép OLAP ứng với điều khiển nào trên giao diện và phần nào của câu SQL.
 
 \begin{figure}[H]
 	\centering
 	\mermaidfile[width=\linewidth, keepaspectratio]{diagrams/olap_operations.mmd}
-	\caption{Các phép OLAP trên trang \textbf{Analytics}}
+	\caption{Các phép OLAP trên trang Analytics}
 	\label{fig:olap_operations}
 \end{figure}
 
@@ -93,8 +218,8 @@ Khối dữ liệu của trang \textbf{Analytics} dựa trên khung nhìn \textt
 		\toprule
 		\textbf{Phép OLAP}                                            & \textbf{Trên giao diện}                                                                                                                 & \textbf{Trường trong yêu cầu}      & \textbf{SQL}                                                                      \\
 		\midrule
-		Cắt lát và cắt khối (\textit{slice}, \textit{dice})           & Điều kiện lọc trên thanh \textbf{Cohort}                                                                                                & \texttt{conditions[]}              & \mintinline[fontsize=\footnotesize]{sql}|WHERE ... IN (...)|, giá trị qua tham số \\
-		Cuộn lên, khoan xuống (\textit{roll-up}, \textit{drill-down}) & \textbf{Interval} Year / Quarter / Month; $\blacktriangle$/$\blacktriangledown$ trên chiều thời gian; $\times$ bỏ chiều; $+$ thêm chiều & các mức trong \texttt{rows[]}      & Tiền tố của \mintinline[fontsize=\footnotesize]{sql}|GROUPING SETS| tạo tổng phụ  \\
+		Cắt lát và cắt khối (\textit{slice}, \textit{dice})           & Điều kiện lọc trên thanh \textbf{Cohort}                                                                                                & \texttt{conditions[]}              & \lstinline[basicstyle=\ttfamily\footnotesize]|WHERE ... IN (...)|, giá trị qua tham số \\
+		Cuộn lên, khoan xuống (\textit{roll-up}, \textit{drill-down}) & \textbf{Interval} Year / Quarter / Month; $\blacktriangle$/$\blacktriangledown$ trên chiều thời gian; $\times$ bỏ chiều; $+$ thêm chiều & các mức trong \texttt{rows[]}      & Tiền tố của \lstinline[basicstyle=\ttfamily\footnotesize]|GROUPING SETS| tạo tổng phụ  \\
 		Xoay (\textit{pivot})                                         & Nút $\rightleftarrows$                                                                                                                  & đổi \texttt{rows} và \texttt{cols} & --                                                                                \\
 		Chọn thước đo                                                 & Ô chọn \textbf{Measure}                                                                                                                 & \texttt{measure}                   & Biểu thức trong \texttt{MEASURES}                                                 \\
 		Khoan xuyên (\textit{drill-through})                          & Bấm một ô hoặc một cột                                                                                                                  & --                                 & Mở \textbf{Explorer} với các điều kiện tương ứng                                  \\
@@ -104,15 +229,15 @@ Khối dữ liệu của trang \textbf{Analytics} dựa trên khung nhìn \textt
 
 \subsection{Kịch bản truy vấn OLAP}
 \label{sec:olap-scenarios}
-Hệ thống lưu sáu truy vấn mẫu trong thư mục \texttt{src/sql/olap/}, mỗi truy vấn minh họa một kỹ thuật OLAP. Thẻ \textbf{SQL queries} của trang \textbf{Analytics} chạy các truy vấn này qua \texttt{GET /api/olap/\{name\}}. Kịch bản $1$--$4$ và $6$ tính trên khoản vay lịch sử ($307.511$ hồ sơ, điều kiện \mintinline[fontsize=\small]{sql}|WHERE is_train|). Kịch bản $5$ tính trên \texttt{fact\_bureau\_credit}. Mọi kết quả dưới đây tính trên kho dữ liệu thật.
+Hệ thống lưu sáu truy vấn mẫu trong thư mục \texttt{src/sql/olap/}, mỗi truy vấn minh họa một kỹ thuật OLAP. Thẻ SQL queries của trang Analytics chạy các truy vấn này qua \texttt{GET /api/olap/\{name\}}. Kịch bản $1$--$4$ và $6$ tính trên khoản vay lịch sử ($307.511$ hồ sơ, điều kiện \lstinline[basicstyle=\ttfamily\small]|WHERE is_train|). Kịch bản $5$ tính trên \texttt{fact\_bureau\_credit}. Mọi kết quả dưới đây tính trên kho dữ liệu thật.
 
 \subsubsection*{Kịch bản 1: Cuộn lên theo nhóm tuổi và khung thu nhập}
 \paragraph{Mục đích:} Trưởng phòng rủi ro xem tỷ lệ vỡ nợ và khoản vay bình quân ở ba mức: từng tổ hợp nhóm tuổi $\times$ khung thu nhập, tổng phụ của mỗi nhóm tuổi và tổng chung.
-\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_rollup} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{01\_rollup\_age\_income.sql}. Truy vấn dùng \mintinline[fontsize=\small]{sql}|GROUP BY ROLLUP (age_bucket, income_bracket)| và hàm \mintinline[fontsize=\small]{sql}|GROUPING()| để gắn nhãn \mintinline[fontsize=\small]{sql}|'ALL'| cho dòng tổng.
+\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_rollup} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{01\_rollup\_age\_income.sql}. Truy vấn dùng \lstinline[basicstyle=\ttfamily\small]|GROUP BY ROLLUP (age_bucket, income_bracket)| và hàm \lstinline[basicstyle=\ttfamily\small]|GROUPING()| để gắn nhãn \lstinline[basicstyle=\ttfamily\small]|'ALL'| cho dòng tổng.
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: ROLL-UP along the customer hierarchy (age bucket -> income bracket -> all).
 -- Subtotal rows have NULL in the rolled-up column; GROUPING() tells you which level a row is.
 SELECT
@@ -125,7 +250,7 @@ FROM mart.v_application_wide
 WHERE is_train
 GROUP BY ROLLUP (age_bucket, income_bracket)
 ORDER BY GROUPING(age_bucket), age_bucket, GROUPING(income_bracket), income_bracket;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn cuộn lên theo nhóm tuổi và khung thu nhập}
 	\label{sql:olap_rollup}
 \end{listing}
@@ -133,12 +258,12 @@ ORDER BY GROUPING(age_bucket), age_bucket, GROUPING(income_bracket), income_brac
 \paragraph{Kết quả:} Tỷ lệ vỡ nợ giảm dần theo tuổi: $12{,}29\%$ ở nhóm $18$--$24$, $10{,}66\%$ ở nhóm $25$--$34$, $5{,}42\%$ ở nhóm $55$--$64$ và $3{,}66\%$ ở nhóm $65+$. Tỷ lệ chung là $8{,}07\%$. Trong mọi nhóm tuổi, khung thu nhập trên $300$ nghìn có tỷ lệ vỡ nợ thấp hơn khung dưới $100$ nghìn, ví dụ $9{,}32\%$ so với $13{,}13\%$ ở nhóm $18$--$24$. Khoản vay bình quân tăng theo thu nhập, ví dụ từ $410.681$ lên $964.268$ (đơn vị tiền gốc) ở nhóm $35$--$44$.
 
 \subsubsection*{Kịch bản 2: Khối đầy đủ theo loại hợp đồng và giới tính}
-\paragraph{Mục đích:} Người dùng xem mọi tổ hợp tổng phụ giữa loại hợp đồng (vay tiền mặt \mintinline[fontsize=\small]{sql}|'Cash loans'| và tín dụng quay vòng \mintinline[fontsize=\small]{sql}|'Revolving loans'|) và giới tính, kèm trung vị tỷ lệ trả góp trên thu nhập.
-\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_cube} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{02\_cube\_contract\_gender.sql}. Toán tử \mintinline[fontsize=\small]{sql}|CUBE (contract_type, gender)| tính cả $2^2 = 4$ mức gộp trong một câu lệnh.
+\paragraph{Mục đích:} Người dùng xem mọi tổ hợp tổng phụ giữa loại hợp đồng (vay tiền mặt \lstinline[basicstyle=\ttfamily\small]|'Cash loans'| và tín dụng quay vòng \lstinline[basicstyle=\ttfamily\small]|'Revolving loans'|) và giới tính, kèm trung vị tỷ lệ trả góp trên thu nhập.
+\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_cube} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{02\_cube\_contract\_gender.sql}. Toán tử \lstinline[basicstyle=\ttfamily\small]|CUBE (contract_type, gender)| tính cả $2^2 = 4$ mức gộp trong một câu lệnh.
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: CUBE over contract type x gender (every combination of subtotals).
 -- GROUPING() = 1 marks a subtotal level; it also sorts the subtotal rows after their members.
 SELECT
@@ -151,20 +276,20 @@ FROM mart.v_application_wide
 WHERE is_train
 GROUP BY CUBE (contract_type, gender)
 ORDER BY GROUPING(contract_type), contract_type, GROUPING(gender), gender;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn khối đầy đủ theo loại hợp đồng và giới tính}
 	\label{sql:olap_cube}
 \end{listing}
 
-\paragraph{Kết quả:} Khách hàng nam có tỷ lệ vỡ nợ $10{,}14\%$, cao hơn $7{,}00\%$ của khách hàng nữ. Vay tiền mặt chiếm $278.232$ trên $307.511$ hồ sơ và có tỷ lệ vỡ nợ $8{,}35\%$, cao hơn $5{,}48\%$ của tín dụng quay vòng. Trung vị tỷ lệ trả góp trên thu nhập là $0{,}172$ với vay tiền mặt và $0{,}100$ với tín dụng quay vòng. Nhóm giới tính \mintinline[fontsize=\small]{sql}|'Unknown'| chỉ có $4$ hồ sơ nên không đủ để kết luận.
+\paragraph{Kết quả:} Khách hàng nam có tỷ lệ vỡ nợ $10{,}14\%$, cao hơn $7{,}00\%$ của khách hàng nữ. Vay tiền mặt chiếm $278.232$ trên $307.511$ hồ sơ và có tỷ lệ vỡ nợ $8{,}35\%$, cao hơn $5{,}48\%$ của tín dụng quay vòng. Trung vị tỷ lệ trả góp trên thu nhập là $0{,}172$ với vay tiền mặt và $0{,}100$ với tín dụng quay vòng. Nhóm giới tính \lstinline[basicstyle=\ttfamily\small]|'Unknown'| chỉ có $4$ hồ sơ nên không đủ để kết luận.
 
 \subsubsection*{Kịch bản 3: Khoan xuống từ nhóm tuổi tới nghề nghiệp}
 \paragraph{Mục đích:} Nhóm tuổi $25$--$34$ có tỷ lệ vỡ nợ $10{,}66\%$, cao hơn mức chung. Chuyên viên khoan xuống từ nhóm tuổi này tới loại thu nhập và nghề nghiệp để tìm cụm rủi ro cụ thể.
-\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_drilldown} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{03\_drilldown\_age\_occupation.sql}. Truy vấn cố định \mintinline[fontsize=\small]{sql}|age_bucket = '25-34'| và bỏ các nhóm quá nhỏ bằng \mintinline[fontsize=\small]{sql}|HAVING COUNT(*) >= 30|.
+\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_drilldown} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{03\_drilldown\_age\_occupation.sql}. Truy vấn cố định \lstinline[basicstyle=\ttfamily\small]|age_bucket = '25-34'| và bỏ các nhóm quá nhỏ bằng \lstinline[basicstyle=\ttfamily\small]|HAVING COUNT(*) >= 30|.
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: DRILL-DOWN from one age bucket into employment type, then occupation.
 -- Change the slice value to drill into another member.
 SELECT
@@ -178,20 +303,20 @@ WHERE is_train
 GROUP BY income_type, occupation_type
 HAVING COUNT(*) >= 30
 ORDER BY default_rate_pct DESC;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn khoan xuống từ nhóm tuổi tới nghề nghiệp}
 	\label{sql:olap_drilldown}
 \end{listing}
 
-\paragraph{Kết quả:} Truy vấn trả về $52$ tổ hợp loại thu nhập $\times$ nghề nghiệp. Tổ hợp rủi ro nhất là \mintinline[fontsize=\small]{sql}|'Commercial associate'| -- \mintinline[fontsize=\small]{sql}|'Cleaning staff'| với $23{,}38\%$, nhưng chỉ có $77$ hồ sơ. Tiếp theo là \mintinline[fontsize=\small]{sql}|'Working'| -- \mintinline[fontsize=\small]{sql}|'Low-skill Laborers'| ($21{,}17\%$, $548$ hồ sơ) và \mintinline[fontsize=\small]{sql}|'Working'| -- \mintinline[fontsize=\small]{sql}|'Security staff'| ($17{,}17\%$, $833$ hồ sơ). Nhóm lớn nhất là \mintinline[fontsize=\small]{sql}|'Working'| -- \mintinline[fontsize=\small]{sql}|'Laborers'| với $11.823$ hồ sơ và tỷ lệ $13{,}86\%$. Tổ hợp an toàn nhất là \mintinline[fontsize=\small]{sql}|'State servant'| -- \mintinline[fontsize=\small]{sql}|'Secretaries'| với $3{,}26\%$.
+\paragraph{Kết quả:} Truy vấn trả về $52$ tổ hợp loại thu nhập $\times$ nghề nghiệp. Tổ hợp rủi ro nhất là \lstinline[basicstyle=\ttfamily\small]|'Commercial associate'| -- \lstinline[basicstyle=\ttfamily\small]|'Cleaning staff'| với $23{,}38\%$, nhưng chỉ có $77$ hồ sơ. Tiếp theo là \lstinline[basicstyle=\ttfamily\small]|'Working'| -- \lstinline[basicstyle=\ttfamily\small]|'Low-skill Laborers'| ($21{,}17\%$, $548$ hồ sơ) và \lstinline[basicstyle=\ttfamily\small]|'Working'| -- \lstinline[basicstyle=\ttfamily\small]|'Security staff'| ($17{,}17\%$, $833$ hồ sơ). Nhóm lớn nhất là \lstinline[basicstyle=\ttfamily\small]|'Working'| -- \lstinline[basicstyle=\ttfamily\small]|'Laborers'| với $11.823$ hồ sơ và tỷ lệ $13{,}86\%$. Tổ hợp an toàn nhất là \lstinline[basicstyle=\ttfamily\small]|'State servant'| -- \lstinline[basicstyle=\ttfamily\small]|'Secretaries'| với $3{,}26\%$.
 
 \subsubsection*{Kịch bản 4: Cắt lát, cắt khối và xoay ma trận lịch sử tín dụng}
 \paragraph{Mục đích:} Người dùng cắt lát theo vay tiền mặt, cắt khối lấy các khách có lịch sử tín dụng ngoài, rồi xoay kết quả. Ma trận có hàng là số khoản tín dụng ngoài đang hoạt động và cột là nhóm số ngày quá hạn tối đa.
-\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_pivot} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{04\_slice\_dice\_credit\_history.sql}, dùng cú pháp \mintinline[fontsize=\small]{sql}|PIVOT| của DuckDB.
+\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_pivot} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{04\_slice\_dice\_credit\_history.sql}, dùng cú pháp \lstinline[basicstyle=\ttfamily\small]|PIVOT| của DuckDB.
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: SLICE (cash loans only) + DICE (customers with bureau history, two DPD buckets)
 -- then PIVOT the result: credit-history bucket rows x DPD bucket columns.
 PIVOT (
@@ -205,7 +330,7 @@ ON max_dpd_bucket IN ('No DPD', '1-30', '31-60', '61-90', '90+')   -- fixed colu
 USING ROUND(AVG(target) * 100, 2)
 GROUP BY bureau_active_bucket
 ORDER BY bureau_active_bucket;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn cắt lát, cắt khối và xoay ma trận lịch sử tín dụng}
 	\label{sql:olap_pivot}
 \end{listing}
@@ -218,7 +343,7 @@ ORDER BY bureau_active_bucket;
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: time roll-up on fact_bureau_credit (quarter -> year -> all) using dim_time,
 -- with the credit status taken from the dim_bureau_category junk dimension.
 SELECT
@@ -232,20 +357,20 @@ JOIN dw.dim_time t            ON t.date_key = b.open_date_key
 JOIN dw.dim_bureau_category g USING (bureau_category_key)
 GROUP BY ROLLUP (t.year, t.quarter)
 ORDER BY GROUPING(t.year), t.year, GROUPING(t.quarter), t.quarter;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn cuộn lên theo năm và quý trên khoản tín dụng ngoài}
 	\label{sql:olap_trend}
 \end{listing}
 
-\paragraph{Kết quả:} Các khoản tín dụng ngoài trải từ quý 2/2007 đến quý 2/2018. Số khoản mở mỗi năm tăng từ $253.565$ năm 2013 lên $303.198$ năm 2014 và đạt đỉnh $304.696$ năm 2015. Sau đó số khoản giảm còn $174.307$ năm 2016, $43.187$ năm 2017 và $2.056$ năm 2018. Tỷ lệ còn hoạt động tăng ở các năm gần ngày mốc: $9{,}9\%$ năm 2010, $60{,}1\%$ năm 2015 và $75{,}1\%$ năm 2017. Ngày mở bằng ngày nộp hồ sơ cộng \texttt{DAYS\_CREDIT}, mà \textbf{ngày nộp hồ sơ là dữ liệu mô phỏng}. Vì vậy hình dạng xu hướng theo năm phụ thuộc cách sinh ngày và không có ý nghĩa nghiệp vụ. Quan hệ đáng tin hơn dựa trên độ lệch ngày thật của Kaggle: $78{,}0\%$ khoản mở trong vòng một năm trước ngày nộp còn hoạt động. Với khoản mở từ năm năm trước trở lên, tỷ lệ này chỉ khoảng $10\%$.
+\paragraph{Kết quả:} Các khoản tín dụng ngoài trải từ quý 2/2007 đến quý 2/2018. Số khoản mở mỗi năm tăng từ $253.565$ năm 2013 lên $303.198$ năm 2014 và đạt đỉnh $304.696$ năm 2015. Sau đó số khoản giảm còn $174.307$ năm 2016, $43.187$ năm 2017 và $2.056$ năm 2018. Tỷ lệ còn hoạt động tăng ở các năm gần ngày mốc: $9{,}9\%$ năm 2010, $60{,}1\%$ năm 2015 và $75{,}1\%$ năm 2017. Ngày mở bằng ngày nộp hồ sơ cộng \texttt{DAYS\_CREDIT}, mà ngày nộp hồ sơ là dữ liệu mô phỏng. Vì vậy hình dạng xu hướng theo năm phụ thuộc cách sinh ngày và không có ý nghĩa nghiệp vụ. Quan hệ đáng tin hơn dựa trên độ lệch ngày thật của Kaggle: $78{,}0\%$ khoản mở trong vòng một năm trước ngày nộp còn hoạt động. Với khoản mở từ năm năm trước trở lên, tỷ lệ này chỉ khoảng $10\%$.
 
 \subsubsection*{Kịch bản 6: Xếp hạng nghề nghiệp rủi ro bằng hàm cửa sổ}
 \paragraph{Mục đích:} Hệ thống lấy ra ba nghề nghiệp có tỷ lệ vỡ nợ cao nhất trong mỗi nhóm tuổi. Danh sách này giúp trưởng phòng rủi ro xem xét các điều kiện thẩm định chặt hơn cho những nhóm đó.
-\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_ranking} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{06\_rank\_riskiest\_occupations.sql}. Truy vấn dùng hàm cửa sổ \mintinline[fontsize=\small]{sql}|RANK()|, phân hoạch theo \texttt{age\_bucket} và sắp theo \mintinline[fontsize=\small]{sql}|AVG(target) DESC|, rồi chỉ giữ nhóm có ít nhất $30$ hồ sơ.
+\paragraph{Hiện thực:} Mã nguồn~\ref{sql:olap_ranking} là tập tin \texttt{src/sql/olap/}\allowbreak\texttt{06\_rank\_riskiest\_occupations.sql}. Truy vấn dùng hàm cửa sổ \lstinline[basicstyle=\ttfamily\small]|RANK()|, phân hoạch theo \texttt{age\_bucket} và sắp theo \lstinline[basicstyle=\ttfamily\small]|AVG(target) DESC|, rồi chỉ giữ nhóm có ít nhất $30$ hồ sơ.
 
 \begin{listing}[H]
 	\footnotesize
-	\begin{minted}[linenos, breaklines]{sql}
+	\begin{lstlisting}[language=SQL]
 -- OLAP: RANKING with a window function - the 3 riskiest occupations inside each age bucket.
 -- Small groups are skipped (n >= 30 labelled applications) so the rate is not just noise.
 SELECT
@@ -268,27 +393,27 @@ FROM (
 )
 WHERE rank_in_bucket <= 3
 ORDER BY age_bucket, rank_in_bucket;
-\end{minted}
+\end{lstlisting}
 	\caption{Truy vấn xếp hạng ba nghề nghiệp rủi ro nhất mỗi nhóm tuổi}
 	\label{sql:olap_ranking}
 \end{listing}
 
-\paragraph{Kết quả:} \mintinline[fontsize=\small]{sql}|'Low-skill Laborers'| đứng đầu ở $5$ trên $6$ nhóm tuổi, với tỷ lệ từ $13{,}67\%$ đến $20{,}16\%$. Các vị trí tiếp theo chủ yếu là \mintinline[fontsize=\small]{sql}|'Drivers'|, \mintinline[fontsize=\small]{sql}|'Security staff'| và \mintinline[fontsize=\small]{sql}|'Cleaning staff'|. Hai kết quả cần đọc thận trọng vì cỡ mẫu nhỏ. \mintinline[fontsize=\small]{sql}|'IT staff'| đứng thứ hai ở nhóm $45$--$54$ với $56$ hồ sơ. \mintinline[fontsize=\small]{sql}|'Medicine staff'| đứng đầu nhóm $65+$ với $72$ hồ sơ và tỷ lệ $6{,}94\%$, vẫn thấp hơn mức chung $8{,}07\%$. Hai trường hợp này cho thấy vì sao truy vấn cần ngưỡng cỡ mẫu tối thiểu.
+\paragraph{Kết quả:} \lstinline[basicstyle=\ttfamily\small]|'Low-skill Laborers'| đứng đầu ở $5$ trên $6$ nhóm tuổi, với tỷ lệ từ $13{,}67\%$ đến $20{,}16\%$. Các vị trí tiếp theo chủ yếu là \lstinline[basicstyle=\ttfamily\small]|'Drivers'|, \lstinline[basicstyle=\ttfamily\small]|'Security staff'| và \lstinline[basicstyle=\ttfamily\small]|'Cleaning staff'|. Hai kết quả cần đọc thận trọng vì cỡ mẫu nhỏ. \lstinline[basicstyle=\ttfamily\small]|'IT staff'| đứng thứ hai ở nhóm $45$--$54$ với $56$ hồ sơ. \lstinline[basicstyle=\ttfamily\small]|'Medicine staff'| đứng đầu nhóm $65+$ với $72$ hồ sơ và tỷ lệ $6{,}94\%$, vẫn thấp hơn mức chung $8{,}07\%$. Hai trường hợp này cho thấy vì sao truy vấn cần ngưỡng cỡ mẫu tối thiểu.
 
 \subsection{Hiệu năng truy vấn}
-Mỗi truy vấn khối dữ liệu của trang \textbf{Analytics} mất khoảng $15$--$60$ ms trên $356.255$ hồ sơ và không dùng bộ nhớ đệm. Các truy vấn đọc khác của API được nhớ bằng \texttt{lru\_cache}, nên lần gọi lặp lại không phải chạy lại SQL. DuckDB đủ nhanh cho quy mô dữ liệu của bài toán mà không cần máy chủ cơ sở dữ liệu riêng.
+Mỗi truy vấn khối dữ liệu của trang Analytics mất khoảng $15$--$60$ ms trên $356.255$ hồ sơ và không dùng bộ nhớ đệm. Các truy vấn đọc khác của API được nhớ bằng \texttt{lru\_cache}, nên lần gọi lặp lại không phải chạy lại SQL. DuckDB đủ nhanh cho quy mô dữ liệu của bài toán mà không cần máy chủ cơ sở dữ liệu riêng.
 
 \section{Giao diện trực quan hóa (dashboard)}
 \label{sec:dashboard}
 Ứng dụng web có năm trang ở menu chính: \textbf{Overview}, \textbf{Analytics}, \textbf{Explorer}, \textbf{Application details} và \textbf{Playground}. Hai trang tham khảo \textbf{Grades \& model} và \textbf{Architecture} nằm ở chân thanh bên. Mọi số tổng hợp trên web tính trên mọi hồ sơ (đã chấm), tức $356.255$ hồ sơ. Riêng các chỉ số cần kết quả trả nợ, như tỷ lệ vỡ nợ, chỉ tính trên $307.511$ khoản vay lịch sử. Mục này trình bày ba trang phân tích; các trang \textbf{Application details}, \textbf{Playground} và \textbf{Grades \& model} được trình bày ở Chương~\ref{part:ch4}.
 
 \subsection{Trang Overview}
-Trang \textbf{Overview} là điểm vào đầu tiên, cho cái nhìn tổng thể về danh mục. Hình~\ref{fig:page_overview} là ảnh chụp trang với cấu hình mặc định gồm ba phần:
+Trang Overview là điểm vào đầu tiên, cho cái nhìn tổng thể về danh mục. Hình~\ref{fig:page_overview} là ảnh chụp trang với cấu hình mặc định gồm ba phần:
 
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Biểu đồ ô vuông (\textit{waffle}):} Khung \textbf{Out of every 100 applications} chia $100$ ô theo quyết định và kết quả trên khoản vay lịch sử. Nhóm Duyệt (\textbf{Approve}) chiếm $52\%$ và có $3{,}4\%$ vỡ nợ. Nhóm Thẩm định thêm (\textbf{Manual review}) chiếm $39\%$ và có $9{,}9\%$ vỡ nợ. Nhóm Từ chối (\textbf{Reject}) chiếm $9\%$ và có $28{,}0\%$ vỡ nợ. Bấm một ô mở \textbf{Explorer} với nhóm đó.
-	\item \textbf{Năm ô KPI:} Dải \textbf{All applications} tính trên mọi hồ sơ và không theo bộ lọc nào. \textbf{Default rate} là $8{,}07\%$ (chỉ trên khoản vay lịch sử), \textbf{Total credit} là $209{,}4$ tỷ (đơn vị tiền gốc) và \textbf{Credit at risk} là $15{,}76$ tỷ. \textbf{Approval rate} là $51{,}86\%$ và \textbf{Manual review rate} là $39{,}54\%$.
-	\item \textbf{Phân tích theo phân khúc:} Ô chọn \textbf{Group by} có $13$ thuộc tính, mặc định là \texttt{credit\_history\_status}, và được lưu trong tham số \texttt{?dim=}. Ô này điều khiển biểu đồ \textbf{Default rate by segment} và bảng \textbf{Segment size}. Bấm một cột mở \textbf{Explorer} với nhóm đó làm điều kiện lọc.
+	\item \textbf{Biểu đồ ô vuông (\textit{waffle}):} Khung Out of every 100 applications chia $100$ ô theo quyết định và kết quả trên khoản vay lịch sử. Nhóm Duyệt (Approve) chiếm $52\%$ và có $3{,}4\%$ vỡ nợ. Nhóm Thẩm định thêm (Manual review) chiếm $39\%$ và có $9{,}9\%$ vỡ nợ. Nhóm Từ chối (Reject) chiếm $9\%$ và có $28{,}0\%$ vỡ nợ. Bấm một ô mở Explorer với nhóm đó.
+	\item \textbf{Năm ô KPI:} Dải All applications tính trên mọi hồ sơ và không theo bộ lọc nào. Default rate là $8{,}07\%$ (chỉ trên khoản vay lịch sử), Total credit là $209{,}4$ tỷ (đơn vị tiền gốc) và Credit at risk là $15{,}76$ tỷ. Approval rate là $51{,}86\%$ và Manual review rate là $39{,}54\%$.
+	\item \textbf{Phân tích theo phân khúc:} Ô chọn Group by có $13$ thuộc tính, mặc định là \texttt{credit\_history\_status}, và được lưu trong tham số \texttt{?dim=}. Ô này điều khiển biểu đồ Default rate by segment và bảng Segment size. Bấm một cột mở Explorer với nhóm đó làm điều kiện lọc.
 \end{itemize}
 
 Tỷ lệ duyệt trên biểu đồ ô vuông ($52{,}07\%$) khác ô KPI ($51{,}86\%$) vì biểu đồ ô vuông tính trên khoản vay lịch sử, còn ô KPI tính trên mọi hồ sơ (đã chấm). Với cấu hình mặc định, biểu đồ phân khúc cho thấy khách đang quá hạn ở tổ chức khác có tỷ lệ vỡ nợ $16{,}11\%$. Khách không có lịch sử tín dụng ngoài có tỷ lệ $10{,}12\%$, còn khách có lịch sử sạch có tỷ lệ $7{,}62\%$.
@@ -296,59 +421,240 @@ Tỷ lệ duyệt trên biểu đồ ô vuông ($52{,}07\%$) khác ô KPI ($51{,
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_overview.png}
-	\caption{Trang tổng quan (\textbf{Overview})}
+	\caption{Trang tổng quan (Overview)}
 	\label{fig:page_overview}
 \end{figure}
 
 \subsection{Trang Analytics}
-Trang \textbf{Analytics} minh họa các phép OLAP trên một khối dữ liệu và có hai thẻ: \textbf{Cube} và \textbf{SQL queries}. Hình~\ref{fig:page_analytics} là thẻ \textbf{Cube} với khoảng thời gian theo tháng; trục thời gian dùng ngày nộp hồ sơ mô phỏng.
+Trang Analytics minh họa các phép OLAP trên một khối dữ liệu và có hai thẻ: Cube và SQL queries. Hình~\ref{fig:page_analytics} là thẻ Cube với khoảng thời gian theo tháng; trục thời gian dùng ngày nộp hồ sơ mô phỏng.
 
 \medskip
 
-Thẻ \textbf{Cube} gồm bốn phần:
+Thẻ Cube gồm bốn phần:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Thanh lọc:} Thanh \textbf{Cohort} nhận các điều kiện dạng thẻ nhỏ (\textit{chip}) qua nút \textbf{Add filter}, mỗi điều kiện gồm trường, toán tử và giá trị. Một điều kiện là phép cắt lát, nhiều điều kiện trên nhiều chiều là phép cắt khối.
-	\item \textbf{Khoảng thời gian:} Nút \textbf{Interval} chọn Year, Quarter hoặc Month cho ba biểu đồ theo thời gian, tương ứng phép cuộn lên và khoan xuống. Trục thời gian dùng ngày nộp hồ sơ mô phỏng, nên dao động giữa các kỳ chỉ là nhiễu.
-	\item \textbf{Bốn biểu đồ cố định:} \textbf{Applications over time} đếm hồ sơ theo quyết định. \textbf{Default rate over time} chỉ tính trên khoản vay lịch sử, nên dừng ở khoảng tháng 5/2017. \textbf{Grade mix over time} cho tỷ trọng hạng cuối, còn \textbf{Default rate by segment} so sánh các nhóm theo chiều chọn ở \textbf{Split by}.
-	\item \textbf{Bảng Cube:} Người dùng chọn tối đa $2$ chiều hàng, $1$ chiều cột và một thước đo ở \textbf{Measure}. Các nút $\blacktriangle$/$\blacktriangledown$, $\times$, \textbf{Add dimension} và $\rightleftarrows$ thực hiện các phép ở Bảng~\ref{tab:olap-ui}. Bảng tô màu theo giá trị và có tổng phụ ở cột và dòng \textbf{All}.
+	\item \textbf{Thanh lọc:} Thanh Cohort nhận các điều kiện dạng thẻ nhỏ (\textit{chip}) qua nút Add filter, mỗi điều kiện gồm trường, toán tử và giá trị. Một điều kiện là phép cắt lát, nhiều điều kiện trên nhiều chiều là phép cắt khối.
+	\item \textbf{Khoảng thời gian:} Nút Interval chọn Year, Quarter hoặc Month cho ba biểu đồ theo thời gian, tương ứng phép cuộn lên và khoan xuống. Trục thời gian dùng ngày nộp hồ sơ mô phỏng, nên dao động giữa các kỳ chỉ là nhiễu.
+	\item \textbf{Bốn biểu đồ cố định:} Applications over time đếm hồ sơ theo quyết định. Default rate over time chỉ tính trên khoản vay lịch sử, nên dừng ở khoảng tháng 5/2017. Grade mix over time cho tỷ trọng hạng cuối, còn Default rate by segment so sánh các nhóm theo chiều chọn ở Split by.
+	\item \textbf{Bảng Cube:} Người dùng chọn tối đa $2$ chiều hàng, $1$ chiều cột và một thước đo ở Measure. Các nút $\blacktriangle$/$\blacktriangledown$, $\times$, Add dimension và $\rightleftarrows$ thực hiện các phép ở Bảng~\ref{tab:olap-ui}. Bảng tô màu theo giá trị và có tổng phụ ở cột và dòng All.
 \end{itemize}
 
-Trong Hình~\ref{fig:page_analytics}, bảng \textbf{Cube} có hàng là năm nộp hồ sơ (mô phỏng), cột là hạng cuối và thước đo là \textbf{Default rate}. Tỷ lệ vỡ nợ tăng đều theo hạng: $0{,}6\%$ ở hạng A, $3{,}5\%$ ở hạng B, $8{,}3\%$ ở hạng C, $12{,}1\%$ ở hạng D và $28{,}0\%$ ở hạng E. Dòng 2018 để trống vì hồ sơ nộp năm đó là hồ sơ mới, chưa có kết quả.
+Trong Hình~\ref{fig:page_analytics}, bảng Cube có hàng là năm nộp hồ sơ (mô phỏng), cột là hạng cuối và thước đo là Default rate. Tỷ lệ vỡ nợ tăng đều theo hạng: $0{,}6\%$ ở hạng A, $3{,}5\%$ ở hạng B, $8{,}3\%$ ở hạng C, $12{,}1\%$ ở hạng D và $28{,}0\%$ ở hạng E. Dòng 2018 để trống vì hồ sơ nộp năm đó là hồ sơ mới, chưa có kết quả.
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_analytics.png}
-	\caption{Trang phân tích (\textbf{Analytics}), thẻ \textbf{Cube}}
+	\caption{Trang phân tích (Analytics), thẻ Cube}
 	\label{fig:page_analytics}
 \end{figure}
 
-Thẻ \textbf{SQL queries} chạy sáu truy vấn mẫu ở mục~\ref{sec:olap-scenarios}. Hình~\ref{fig:page_analytics_sql} cho thấy danh sách truy vấn bên trái và kết quả của truy vấn đang chọn bên phải. Nút \textbf{Show SQL} hiện câu lệnh SQL tương ứng.
+Thẻ SQL queries chạy sáu truy vấn mẫu ở mục~\ref{sec:olap-scenarios}. Hình~\ref{fig:page_analytics_sql} cho thấy danh sách truy vấn bên trái và kết quả của truy vấn đang chọn bên phải. Nút Show SQL hiện câu lệnh SQL tương ứng.
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_analytics_sql.png}
-	\caption{Trang phân tích (\textbf{Analytics}), thẻ \textbf{SQL queries}}
+	\caption{Trang phân tích (Analytics), thẻ SQL queries}
 	\label{fig:page_analytics_sql}
 \end{figure}
 
 \subsection{Trang Explorer}
-Trang \textbf{Explorer} trả lời câu hỏi: rủi ro đang dồn vào phân khúc nào, và chính sách nào xử lý được phân khúc đó. Trang so một nhóm hồ sơ do người dùng chọn với mọi hồ sơ. Hình~\ref{fig:page_explorer} là trang khi chưa có điều kiện lọc.
+Trang Explorer trả lời câu hỏi: rủi ro đang dồn vào phân khúc nào, và chính sách nào xử lý được phân khúc đó. Trang so một nhóm hồ sơ do người dùng chọn với mọi hồ sơ. Hình~\ref{fig:page_explorer} là trang khi chưa có điều kiện lọc.
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_explorer.png}
-	\caption{Trang khám phá (\textbf{Explorer})}
+	\caption{Trang khám phá (Explorer)}
 	\label{fig:page_explorer}
 \end{figure}
 
 Trang có bốn phần:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Bộ lọc nhóm:} Thanh \textbf{Cohort} dùng cùng mô hình điều kiện với trang \textbf{Analytics}. Các điều kiện nối bằng phép hội (AND) và được lưu trên URL. Danh sách trường có cả ngày nộp, ngày có kết quả và số tháng tới kết quả, đều là dữ liệu mô phỏng.
-	\item \textbf{Chỉ số của nhóm:} Năm ô gồm \textbf{Default rate}, \textbf{Approval rate}, \textbf{Manual review rate}, \textbf{Reject rate} và \textbf{Bad capture rate}. \textbf{Default rate} và \textbf{Bad capture rate} chỉ tính trên khoản vay lịch sử; ba tỷ lệ quyết định tính trên mọi hồ sơ. Khi có điều kiện lọc, mỗi ô ghi thêm chênh lệch so với mọi hồ sơ, tính bằng điểm phần trăm.
-	\item \textbf{Quyết định và kết quả:} Khung \textbf{Decision $\times$ outcome} đếm số khoản vay lịch sử trả tốt và vỡ nợ trong từng nhóm quyết định.
-	\item \textbf{Danh sách hồ sơ:} Bảng \textbf{Applications} phân trang, sắp xếp được và cho thêm cột qua nút \textbf{Add columns}. Bấm một dòng mở trang \textbf{Application details} của hồ sơ đó.
+	\item \textbf{Bộ lọc nhóm:} Thanh Cohort dùng cùng mô hình điều kiện với trang Analytics. Các điều kiện nối bằng phép hội (AND) và được lưu trên URL. Danh sách trường có cả ngày nộp, ngày có kết quả và số tháng tới kết quả, đều là dữ liệu mô phỏng.
+	\item \textbf{Chỉ số của nhóm:} Năm ô gồm Default rate, Approval rate, Manual review rate, Reject rate và Bad capture rate. Default rate và Bad capture rate chỉ tính trên khoản vay lịch sử; ba tỷ lệ quyết định tính trên mọi hồ sơ. Khi có điều kiện lọc, mỗi ô ghi thêm chênh lệch so với mọi hồ sơ, tính bằng điểm phần trăm.
+	\item \textbf{Quyết định và kết quả:} Khung Decision $\times$ outcome đếm số khoản vay lịch sử trả tốt và vỡ nợ trong từng nhóm quyết định.
+	\item \textbf{Danh sách hồ sơ:} Bảng Applications phân trang, sắp xếp được và cho thêm cột qua nút Add columns. Bấm một dòng mở trang Application details của hồ sơ đó.
 \end{itemize}
-Khi chưa lọc, \textbf{Bad capture rate} là $78{,}3\%$: chính sách hiện hành chuyển thẩm định hoặc từ chối $19.434$ trên $24.825$ khoản vỡ nợ. Nhóm Duyệt có $160.106$ khoản vay lịch sử, trong đó $5.391$ khoản vỡ nợ ($3{,}4\%$). Nhóm Thẩm định thêm có $120.714$ khoản với $11.956$ khoản vỡ nợ ($9{,}9\%$). Nhóm Từ chối có $26.691$ khoản với $7.478$ khoản vỡ nợ ($28{,}0\%$).
+Khi chưa lọc, Bad capture rate là $78{,}3\%$: chính sách hiện hành chuyển thẩm định hoặc từ chối $19.434$ trên $24.825$ khoản vỡ nợ. Nhóm Duyệt có $160.106$ khoản vay lịch sử, trong đó $5.391$ khoản vỡ nợ ($3{,}4\%$). Nhóm Thẩm định thêm có $120.714$ khoản với $11.956$ khoản vỡ nợ ($9{,}9\%$). Nhóm Từ chối có $26.691$ khoản với $7.478$ khoản vỡ nợ ($28{,}0\%$).
 
-Trang \textbf{Architecture} hiển thị các sơ đồ thiết kế của hệ thống ở giao diện sáng hoặc tối và cho tải về dạng SVG.
+Trang Architecture hiển thị các sơ đồ thiết kế của hệ thống ở giao diện sáng hoặc tối và cho tải về dạng SVG.
+
+\section{Kiểm thử chất lượng và hiệu năng}
+\label{sec:testing}
+Ngoài bộ kiểm thử đơn vị và tích hợp chạy bằng pytest, hệ thống có hai công cụ kiểm thử ở mức toàn hệ thống: Source Simulator kiểm tra tính đúng của kết quả từ đầu đến cuối, và bộ đo hiệu năng (\textit{benchmark}) đo khả năng chịu tải khi dữ liệu tăng.
+
+\subsection{Công cụ kiểm thử nguồn (Source Simulator)}
+\label{sec:qa-tool}
+Source Simulator là một ứng dụng Streamlit riêng, đóng vai một hệ thống nguồn: công cụ sinh lô hồ sơ theo một kịch bản lịch sử tín dụng có đáp án biết trước (dữ liệu tổng hợp, không phải khách hàng thật). Lô đi qua đúng cửa nạp công khai như mọi lô khác, nên một lần chạy kiểm được cả chuỗi cửa nạp, worker, engine, luật nghiệp vụ và chấm điểm.
+
+Mỗi kịch bản là một ca kiểm thử có đáp án biết trước (Bảng~\ref{tab:sim-scenarios}). Một ca đạt khi tập luật BR-RF bị vi phạm và tình trạng lịch sử tín dụng trong kết quả thẩm định khớp với kỳ vọng.
+
+\begin{table}[H]
+	\centering
+	\caption{Các kịch bản kiểm thử của Source Simulator}
+	\label{tab:sim-scenarios}
+	\footnotesize
+	\begin{tabular}{p{3cm} p{6.4cm} p{2.6cm} p{3.4cm}}
+		\toprule
+		\textbf{Kịch bản}       & \textbf{Lịch sử được sinh}                                  & \textbf{Luật vi phạm} & \textbf{Tình trạng tín dụng} \\
+		\midrule
+		Lịch sử sạch            & Trả đúng hạn, mọi hồ sơ trước đều được duyệt                & không                 & Clean history                \\
+		Không có bureau         & Không có khoản tín dụng ngoài nào                           & không                 & No bureau                    \\
+		Bị từ chối nhiều        & Tỷ lệ duyệt hồ sơ trước không quá $1/3$                     & BR-RF-01              & Clean history                \\
+		Hay trả trễ             & $30\%$ kỳ trả góp trễ $5$--$25$ ngày                        & BR-RF-02              & Clean history                \\
+		Rất hay trả trễ         & $70\%$ kỳ trả góp trễ $5$--$25$ ngày                        & BR-RF-02, BR-RF-05    & Clean history                \\
+		Quá hạn nặng            & Một tháng POS quá hạn $120$ ngày                            & BR-RF-03              & Clean history                \\
+		Quá hạn ở tổ chức khác  & Khoản tín dụng ngoài đang mở quá hạn $40$ ngày              & BR-RF-04              & Current overdue              \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{Kết quả:} Bảy kịch bản chạy tự động như bảy ca kiểm thử hồi quy. Ca mới lưu từ giao diện được thêm vào bộ kiểm thử mà không cần viết mã.
+
+\subsection{Kiểm thử tải và hiệu năng (load test)}
+\label{sec:load-test}
+Kiểm thử tải trả lời hai câu hỏi: hệ thống còn chạy được và chạy nhanh đến đâu khi dữ liệu lớn hơn dữ liệu gốc, và hai engine khác nhau thế nào trên cùng một khối việc. Vì hai engine cho cùng lake và cùng kho (mục~\ref{sec:engines}), chênh lệch thời gian giữa chúng là chênh lệch của bộ máy thực thi. Phép đo gồm ba phần:
+\begin{itemize}[topsep=0pt, itemsep=1pt]
+	\item \textbf{B1:} thời gian và bộ nhớ đỉnh khi dựng toàn bộ kho ở năm mức dữ liệu: $25\%$, $50\%$, $100\%$, $2\times$ và $4\times$.
+	\item \textbf{B2:} dung lượng và thời gian đọc của dữ liệu nguồn ở dạng CSV so với Parquet.
+	\item \textbf{B3:} độ trễ từ lúc gửi một lô hồ sơ mới vào cửa nạp tới lúc kho mới được công bố.
+\end{itemize}
+
+\paragraph{Thực hiện kiểm thử:} Mức dưới $100\%$ lấy mẫu khách hàng kèm toàn bộ lịch sử của họ. Mức $2\times$ và $4\times$ nhân bản dữ liệu và dời khóa của mỗi bản sang một dải mới, nên không có mã trùng. Mỗi lần đo B1 chạy trong một tiến trình riêng, lặp $3$ lần và lấy trung vị; bộ nhớ đỉnh là tổng bộ nhớ lớn nhất của tiến trình đo và các tiến trình con (với Spark gồm cả JVM). B3 gửi lô thật qua cửa nạp và worker, với các lô cỡ $1$, $100$ và $10.000$ hồ sơ. Mã nguồn~\ref{code:bench} là các lệnh đã chạy. Máy đo là Apple Silicon $8$ nhân, $32$ GB RAM; Spark chạy cục bộ với $8$ GB bộ nhớ driver.
+
+\begin{listing}[H]
+	\footnotesize
+	\begin{lstlisting}[language=bash]
+# B1 + B2: full build at five data scales, 3 runs each, both engines
+hcdw bench --source raw --scales 0.25,0.5,1,2,4 --repeats 3 --timeout 1800 \
+    --variants duckdb-v2-lake,spark-v2-lake
+# B3: deliver batches of 1, 100 and 10,000 applications, time until publish
+hcdw bench --latency --source raw --variants duckdb-v2-lake,spark-v2-lake
+# Incremental vs backfill: build the same batch both ways and compare warehouses
+hcdw parity --incremental --engine spark --source raw
+\end{lstlisting}
+	\caption{Các lệnh thực hiện kiểm thử hiệu năng}
+	\label{code:bench}
+\end{listing}
+
+\paragraph{Kết quả B1:} Cả $30$ lần chạy đều thành công và đều qua cổng chất lượng. Hình~\ref{fig:bench_b1} cho thấy thời gian và bộ nhớ đỉnh theo mức dữ liệu.
+
+\begin{figure}[H]
+	\centering
+	\begin{subfigure}{0.49\textwidth}
+		\centering
+		\begin{tikzpicture}[font=\scriptsize]
+			\draw[black!10] (0,0) -- (6.3,0); \node[left] at (0,0) {0};
+			\draw[black!10] (0,0.893) -- (6.3,0.893); \node[left] at (0,0.893) {100};
+			\draw[black!10] (0,1.786) -- (6.3,1.786); \node[left] at (0,1.786) {200};
+			\draw[black!10] (0,2.679) -- (6.3,2.679); \node[left] at (0,2.679) {300};
+			\draw[black!10] (0,3.571) -- (6.3,3.571); \node[left] at (0,3.571) {400};
+			\draw[black!10] (0,4.464) -- (6.3,4.464); \node[left] at (0,4.464) {500};
+			\draw[black!70] (0,0) -- (6.3,0); \draw[black!70] (0,0) -- (0,5.1);
+			\draw[black!70] (0,0) -- (0,-0.08) node[below] {$25\%$};
+			\draw[black!70] (1.5,0) -- (1.5,-0.08) node[below] {$50\%$};
+			\draw[black!70] (3,0) -- (3,-0.08) node[below] {$100\%$};
+			\draw[black!70] (4.5,0) -- (4.5,-0.08) node[below] {$2\times$};
+			\draw[black!70] (6,0) -- (6,-0.08) node[below] {$4\times$};
+			\node[rotate=90, font=\footnotesize] at (-1.0,2.5) {Thời gian (giây)};
+			\node[font=\footnotesize] at (3,-0.75) {Mức dữ liệu};
+			\draw[black, thick] (0,0.109) -- (1.5,0.180) -- (3,0.321) -- (4.5,0.621) -- (6,1.269);
+			\fill[black] (0,0.109) circle (1.4pt); \node[font=\tiny, anchor=south east] at (0,0.109) {$12{,}2$};
+			\fill[black] (1.5,0.180) circle (1.4pt); \node[font=\tiny, anchor=south east] at (1.5,0.180) {$20{,}2$};
+			\fill[black] (3,0.321) circle (1.4pt); \node[font=\tiny, anchor=south east] at (3,0.321) {$36$};
+			\fill[black] (4.5,0.621) circle (1.4pt); \node[font=\tiny, anchor=south east] at (4.5,0.621) {$69{,}6$};
+			\fill[black] (6,1.269) circle (1.4pt); \node[font=\tiny, anchor=south east] at (6,1.269) {$142{,}1$};
+			\draw[black!55, thick, dashed] (0,0.626) -- (1.5,0.867) -- (3,1.404) -- (4.5,2.570) -- (6,4.522);
+			\fill[black!55] (0,0.626) circle (1.4pt); \node[font=\tiny, anchor=south east] at (0,0.626) {$70{,}1$};
+			\fill[black!55] (1.5,0.867) circle (1.4pt); \node[font=\tiny, anchor=south east] at (1.5,0.867) {$97{,}1$};
+			\fill[black!55] (3,1.404) circle (1.4pt); \node[font=\tiny, anchor=south east] at (3,1.404) {$157{,}2$};
+			\fill[black!55] (4.5,2.570) circle (1.4pt); \node[font=\tiny, anchor=south east] at (4.5,2.570) {$287{,}8$};
+			\fill[black!55] (6,4.522) circle (1.4pt); \node[font=\tiny, anchor=south east] at (6,4.522) {$506{,}5$};
+			\draw[black, thick] (0.3,4.9) -- (0.8,4.9); \node[right] at (0.8,4.9) {DuckDB};
+			\draw[black!55, thick, dashed] (0.3,4.5) -- (0.8,4.5); \node[right] at (0.8,4.5) {Spark};
+		\end{tikzpicture}
+		\caption{Thời gian dựng kho}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}{0.49\textwidth}
+		\centering
+		\begin{tikzpicture}[font=\scriptsize]
+			\draw[black!10] (0,0) -- (6.3,0); \node[left] at (0,0) {0};
+			\draw[black!10] (0,1.25) -- (6.3,1.25); \node[left] at (0,1.25) {4};
+			\draw[black!10] (0,2.5) -- (6.3,2.5); \node[left] at (0,2.5) {8};
+			\draw[black!10] (0,3.75) -- (6.3,3.75); \node[left] at (0,3.75) {12};
+			\draw[black!10] (0,5) -- (6.3,5); \node[left] at (0,5) {16};
+			\draw[black!70] (0,0) -- (6.3,0); \draw[black!70] (0,0) -- (0,5.1);
+			\draw[black!70] (0,0) -- (0,-0.08) node[below] {$25\%$};
+			\draw[black!70] (1.5,0) -- (1.5,-0.08) node[below] {$50\%$};
+			\draw[black!70] (3,0) -- (3,-0.08) node[below] {$100\%$};
+			\draw[black!70] (4.5,0) -- (4.5,-0.08) node[below] {$2\times$};
+			\draw[black!70] (6,0) -- (6,-0.08) node[below] {$4\times$};
+			\node[rotate=90, font=\footnotesize] at (-1.0,2.5) {Bộ nhớ đỉnh (GB)};
+			\node[font=\footnotesize] at (3,-0.75) {Mức dữ liệu};
+			\draw[black, thick] (0,0.719) -- (1.5,1.219) -- (3,2.156) -- (4.5,3.375) -- (6,4.313);
+			\fill[black] (0,0.719) circle (1.4pt);
+			\fill[black] (1.5,1.219) circle (1.4pt);
+			\fill[black] (3,2.156) circle (1.4pt);
+			\fill[black] (4.5,3.375) circle (1.4pt);
+			\fill[black] (6,4.313) circle (1.4pt);
+			\draw[black!55, thick, dashed] (0,1.563) -- (1.5,1.906) -- (3,2.813) -- (4.5,2.875) -- (6,2.906);
+			\fill[black!55] (0,1.563) circle (1.4pt);
+			\fill[black!55] (1.5,1.906) circle (1.4pt);
+			\fill[black!55] (3,2.813) circle (1.4pt);
+			\fill[black!55] (4.5,2.875) circle (1.4pt);
+			\fill[black!55] (6,2.906) circle (1.4pt);
+			\draw[black, thick] (0.3,4.9) -- (0.8,4.9); \node[right] at (0.8,4.9) {DuckDB};
+			\draw[black!55, thick, dashed] (0.3,4.5) -- (0.8,4.5); \node[right] at (0.8,4.5) {Spark};
+		\end{tikzpicture}
+		\caption{Bộ nhớ đỉnh}
+	\end{subfigure}
+	\caption{Thời gian và bộ nhớ đỉnh khi dựng kho theo mức dữ liệu (trung vị của $3$ lần chạy)}
+	\label{fig:bench_b1}
+\end{figure}
+
+Thời gian của cả hai engine tăng gần tuyến tính theo lượng dữ liệu. Ở mức $4\times$ ($1.425.020$ hồ sơ), DuckDB dựng kho trong $142$ giây và Spark trong $507$ giây. Tỷ lệ Spark so với DuckDB giảm từ $5{,}7$ lần ở mức $25\%$ xuống $3{,}6$ lần ở mức $4\times$, vì Spark có một chi phí cố định khoảng $40$ giây cho mỗi lần dựng (khởi động JVM, lập lịch nhiều job nhỏ), được chia cho nhiều dữ liệu hơn khi dữ liệu tăng. Về bộ nhớ, DuckDB tăng theo dữ liệu, còn Spark dừng quanh $9$ GB do bộ nhớ của JVM có giới hạn cố định và phần vượt được ghi tạm ra đĩa.
+
+Bảng~\ref{tab:bench-stages} chia thời gian ở mức $100\%$ theo tầng. Từ bước nạp hợp đồng staging trở đi, hai engine chạy cùng một đường xử lý nên thời gian bằng nhau; toàn bộ chênh lệch nằm ở ba tầng của lake, rõ nhất ở tầng gold, nơi mỗi bảng tổng hợp là một job Spark riêng có bước trộn lại dữ liệu.
+
+\begin{table}[H]
+	\centering
+	\caption{Thời gian từng tầng khi dựng kho ở mức $100\%$ (giây)}
+	\label{tab:bench-stages}
+	\footnotesize
+	\begin{tabular}{p{7.4cm} r r r}
+		\toprule
+		\textbf{Tầng}                                       & \textbf{DuckDB}   & \textbf{Spark}     & \textbf{Spark/DuckDB}  \\
+		\midrule
+		Khởi động Spark                                     & --                & $6{,}6$            & --                     \\
+		Bronze                                              & $8{,}1$           & $38{,}7$           & $4{,}8\times$          \\
+		Silver (làm sạch, cách ly, khử trùng lặp)           & $16{,}1$          & $69{,}3$           & $4{,}3\times$          \\
+		Gold ($8$ bảng tổng hợp)                            & $1{,}1$           & $30{,}6$           & $29\times$             \\
+		Nạp hợp đồng staging, làm sạch, nạp kho, kiểm tra   & $10{,}7$          & $12{,}0$           & $1{,}1\times$          \\
+		\midrule
+		\textbf{Tổng}                                       & $\mathbf{36{,}0}$ & $\mathbf{157{,}2}$ & $\mathbf{4{,}4\times}$ \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{Kết quả B2:} Lưu dữ liệu nguồn dạng Parquet giảm tổng dung lượng từ $2{,}57$ GB (CSV) xuống $0{,}56$ GB, tức $4{,}6$ lần, và giảm thời gian đọc toàn bộ từ $3{,}4$ giây xuống $1{,}3$ giây. Đây là lý do mọi tầng của data lake dùng Parquet.
+
+\paragraph{Kết quả B3:} Bảng~\ref{tab:bench-b3} là độ trễ từ lúc gửi lô tới lúc công bố, gồm cả chấm điểm và kiểm tra chất lượng. Cả $18$ lô đều được công bố.
+
+\begin{table}[H]
+	\centering
+	\caption{Độ trễ từ lúc gửi lô đến lúc công bố (giây)}
+	\label{tab:bench-b3}
+	\footnotesize
+	\begin{tabular}{l l r r r}
+		\toprule
+		\textbf{Engine} & \textbf{Chế độ} & \textbf{Lô $1$ hồ sơ} & \textbf{Lô $100$ hồ sơ} & \textbf{Lô $10.000$ hồ sơ} \\
+		\midrule
+		DuckDB          & backfill        & $42{,}2$              & $41{,}5$                & $43{,}9$                   \\
+		DuckDB          & incremental     & $12{,}0$              & $12{,}1$                & $13{,}6$                   \\
+		Spark           & backfill        & $151{,}1$             & $149{,}5$               & $155{,}9$                  \\
+		Spark           & incremental     & $24{,}5$              & $24{,}0$                & $26{,}3$                   \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Chế độ incremental nhanh hơn backfill khoảng $3{,}5$ lần với DuckDB và khoảng $6$ lần với Spark, vì chỉ lô mới được ghi vào lake và chỉ nhóm khách bị ảnh hưởng được tính lại và chấm lại. Độ trễ gần như không đổi theo cỡ lô: lô $10.000$ hồ sơ chỉ chậm hơn lô $1$ hồ sơ khoảng $2$ giây. Phần còn lại của một lần incremental là các bước vẫn làm trên toàn kho (nạp hợp đồng staging, dựng lại \texttt{dw} và \texttt{mart}), khoảng $10$ giây.
 \endgroup

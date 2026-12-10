@@ -44,10 +44,10 @@
 \newtheorem{definition}{Definition}
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}[section]
-\theoremstyle{proposition}
+\theoremstyle{plain}
 \newtheorem{proposition}{Proposition}[section]
 \RequirePackage[dvipsnames]{xcolor}
-\RequirePackage{algorithm, algpseudocode}
+
 
 % --- Page layout and spacing ---
 \RequirePackage{geometry}
@@ -56,7 +56,7 @@
 
 % --- Graphics and figures ---
 \RequirePackage{graphicx,tikz}
-\RequirePackage{wrapfig}
+\IfFileExists{wrapfig.sty}{\RequirePackage{wrapfig}}{}
 % Mermaid diagrams: each diagrams/<name>.mmd has a pre-rendered vector diagrams/<name>.mmd.pdf next to it
 % (regenerate after editing the .mmd), so the report builds without mermaid-cli.
 % The height cap keeps short diagrams from being blown up to the full text width.
@@ -64,7 +64,7 @@
 	\includegraphics[height=0.42\textheight,keepaspectratio,#1]{#2.pdf}}
 \RequirePackage[center]{caption}
 \RequirePackage{subcaption,float}
-\RequirePackage{pgfplots}
+
 
 % --- Tables ---
 \RequirePackage{booktabs,array,multirow,multicol}
@@ -72,15 +72,15 @@
 
 % --- Code listings ---
 \RequirePackage{listings}
-\RequirePackage[newfloat,cache=true]{minted}
-\SetupFloatingEnvironment{listing}{name={Mã nguồn},listname={Danh sách mã nguồn}}
-\RequirePackage{dirtree}
+\RequirePackage{newfloat}
+\DeclareFloatingEnvironment[fileext=lol,name={Mã nguồn},listname={Danh sách mã nguồn},placement=H]{listing}
+
 
 % --- Boxes, headers, page references, links and bibliography ---
-\RequirePackage{tcolorbox}
+
 \RequirePackage{fancyhdr,lastpage}
 \RequirePackage[super,square,sort]{natbib}
-\RequirePackage{acronym}
+
 \RequirePackage[title,toc,page]{appendix}
 \RequirePackage{hyperref}
 \RequirePackage{etoolbox}
@@ -99,7 +99,7 @@
 	top=1.5cm,
 	bottom=1.5cm,
 	includeheadfoot=true,
-	headheight=35pt
+	headheight=36pt
 }
 \onehalfspacing
 \raggedbottom
@@ -178,13 +178,14 @@
 \newcommand{\@upperuniname}{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}
 \newcommand{\@uniname}{TRƯỜNG ĐẠI HỌC BÁCH KHOA}
 \newcommand{\@deptname}{KHOA KHOA HỌC \& KỸ THUẬT MÁY TÍNH}
-\newcommand{\@coursename}{Kho Dữ liệu và Hệ hỗ trợ Quyết định\\CO4031 -- HK261}
+\newcommand{\@coursename}{Phân tích dữ liệu lớn và Trí tuệ kinh doanh\\HK261}
 \newcommand{\@reporttype}{Báo cáo Bài tập lớn}
 \renewcommand{\@title}{Quy trình Thẩm định Tín dụng\\Home Credit Default Risk}
-\newcommand{\@advisor}{& Thạc sĩ Đỗ Thanh Thái}
-\newcommand{\@stuname}{& Doãn Phương Hùng Cường & L02 2310381\\
-	& Nguyễn Thiên Hào & L02 2310853\\
-	& Nguyễn Khắc Khánh Huy & L02 2311186}
+\newcommand{\@advisor}{& ThS Bùi Tiến Đức}
+\newcommand{\@stuname}{& Phạm Quang Hiếu & L01 2310974\\
+	& Nguyễn Thái Vũ Hoàng & L01 2311063\\
+	& Nguyễn Thiên Hào & L01 2310853\\
+	& Trịnh Nguyên Phát & L01 2312603}
 \newcommand{\stuname}[1]{\renewcommand{\@stuname}{#1}}
 \newcommand{\@reportplace}{Thành phố Hồ Chí Minh}
 \newcommand{\reportplace}[1]{\renewcommand{\@reportplace}{#1}}
@@ -247,9 +248,12 @@
 % Shared global style (override per snippet with lstlisting options).
 % Individual languages below define their own keywords/comments/strings.
 \lstset{
-	basicstyle=\ttfamily\small,
+	basicstyle=\ttfamily\footnotesize,
+	keywordstyle=\color{NavyBlue}\bfseries,
+	commentstyle=\color{ForestGreen}\itshape,
+	stringstyle=\color{BrickRed},
 	backgroundcolor=\color{white},
-	frame=single,
+	frame=none,
 	numbers=left,
 	numberstyle=\tiny\color{gray},
 	stepnumber=1,
@@ -319,11 +323,9 @@
 		\vfill
 		\bfseries
 		\begin{tabular}{c}
-			\LARGE\@coursename                                              \\
+			\Large\@coursename                                              \\
 			{}                                                              \\
 			\midrule                                                        \\
-			\href{https://github.com/LoveTechwCat/home-credit-dw}{Mã Nguồn} \\
-			\Large\@reporttype                                              \\
 			{}                                                              \\
 			\Large\parbox[c]{0.9\linewidth}{\centering \@title}             \\
 			{}                                                              \\
