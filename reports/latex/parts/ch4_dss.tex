@@ -18,7 +18,7 @@ Kho dữ liệu là nền của DSS. Mô hình học từ \texttt{mart.v\_applic
 
 \medskip
 
-Bảng~\ref{tab:simon-phases} (Chương~\ref{part:ch1}) gắn bốn giai đoạn của Simon với các thành phần hệ thống. Trên web, giai đoạn Nhận thức dùng các trang \textbf{Overview}, \textbf{Analytics} và \textbf{Explorer}; Thiết kế dùng \textbf{Playground}; Lựa chọn dùng \textbf{Application details}.
+Bảng~\ref{tab:simon-phases} (Chương~\ref{part:ch1}) gắn bốn giai đoạn của Simon với các thành phần hệ thống. Trên web, giai đoạn Nhận thức dùng các trang Overview, Analytics và Explorer; Thiết kế dùng Playground; Lựa chọn dùng Application details.
 
 %======================================================================
 \section{Thang A--E và luồng DSS}
@@ -59,7 +59,7 @@ và bằng $g_{\text{điểm}}$ khi hồ sơ không vi phạm luật nào. Luậ
 
 \medskip
 
-Hình~\ref{fig:dss_flow} tóm tắt luồng xử lý một hồ sơ. Phần chuẩn bị chạy mỗi lần ETL, phần chấm điểm chạy bằng lệnh \texttt{hcdw score} hoặc qua API.
+Hình~\ref{fig:dss_flow} tóm tắt luồng xử lý một hồ sơ. Phần chuẩn bị chạy mỗi lần ETL, phần chấm điểm chạy theo lô sau mỗi lần dựng kho, hoặc cho từng hồ sơ qua API.
 
 \begin{figure}[H]
 	\centering
@@ -124,9 +124,9 @@ Mô hình chấm từng cá nhân, nhưng chuyên viên khó kiểm tra lại c�
 \label{sec:dss-segment-rule}
 Phân khúc là tổ hợp giá trị của bốn thuộc tính ổn định, dễ giải thích:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Lịch sử tín dụng} (\texttt{credit\_history\_status}): \mintinline[fontsize=\small]{sql}|'No bureau'| (không có dữ liệu Credit Bureau), \mintinline[fontsize=\small]{sql}|'Clean history'| (có lịch sử, không đang quá hạn) hoặc \mintinline[fontsize=\small]{sql}|'Current overdue'| (đang quá hạn).
+	\item \textbf{Lịch sử tín dụng} (\texttt{credit\_history\_status}): \lstinline[basicstyle=\ttfamily\small]|'No bureau'| (không có dữ liệu Credit Bureau), \lstinline[basicstyle=\ttfamily\small]|'Clean history'| (có lịch sử, không đang quá hạn) hoặc \lstinline[basicstyle=\ttfamily\small]|'Current overdue'| (đang quá hạn).
 	\item \textbf{Nhóm tuổi} (\texttt{age\_band}): Năm nhóm $18$--$24$, $25$--$34$, $35$--$44$, $45$--$54$ và từ $55$ tuổi.
-	\item \textbf{Nhóm thu nhập} (\texttt{income\_group}): Bốn loại thu nhập lớn là \mintinline[fontsize=\small]{sql}|'Working'|, \mintinline[fontsize=\small]{sql}|'Commercial associate'|, \mintinline[fontsize=\small]{sql}|'Pensioner'| và \mintinline[fontsize=\small]{sql}|'State servant'|. Các loại khác gộp thành \mintinline[fontsize=\small]{sql}|'Other'|.
+	\item \textbf{Nhóm thu nhập} (\texttt{income\_group}): Bốn loại thu nhập lớn là \lstinline[basicstyle=\ttfamily\small]|'Working'|, \lstinline[basicstyle=\ttfamily\small]|'Commercial associate'|, \lstinline[basicstyle=\ttfamily\small]|'Pensioner'| và \lstinline[basicstyle=\ttfamily\small]|'State servant'|. Các loại khác gộp thành \lstinline[basicstyle=\ttfamily\small]|'Other'|.
 	\item \textbf{Hạng vùng} (\texttt{region\_rating\_client}): $1$, $2$ hoặc $3$.
 \end{itemize}
 
@@ -163,12 +163,12 @@ Cả nhóm luật phân khúc dùng một mã \texttt{BR-SEG-01}. Mỗi lần vi
 \subsection{Luật nghiệp vụ BR-RF-01..05}
 \label{sec:dss-business-rules}
 
-Luật nghiệp vụ dựa trên hành vi tín dụng trong quá khứ. Mỗi luật là một biểu thức SQL trên các cột của bảng tổng hợp hồ sơ trong kho, khai báo trong tập tin cấu hình \texttt{configs/settings.yaml}. Khi chấm hàng loạt, biểu thức được bọc như sau, nên giá trị thiếu nghĩa là không vi phạm:
+Luật nghiệp vụ dựa trên hành vi tín dụng trong quá khứ. Mỗi luật là một biểu thức SQL trên các cột của bảng tổng hợp hồ sơ trong kho, khai báo trong cấu hình thay vì viết cứng trong mã. Khi chấm hàng loạt, biểu thức được bọc như sau, nên giá trị thiếu nghĩa là không vi phạm:
 \begin{center}
-	\mintinline[fontsize=\small]{sql}|COALESCE((sql), FALSE)|
+	\lstinline[basicstyle=\ttfamily\small]|COALESCE((sql), FALSE)|
 \end{center}
 
-Bảng~\ref{tab:business-rules} liệt kê sáu luật. Số vi phạm và tỷ lệ vỡ nợ tính trên khoản vay lịch sử. Cột cuối đếm trên mọi hồ sơ (đã chấm), giống cột \textbf{Loans hit} trên trang \textbf{Playground}.
+Bảng~\ref{tab:business-rules} liệt kê sáu luật. Số vi phạm và tỷ lệ vỡ nợ tính trên khoản vay lịch sử. Cột cuối đếm trên mọi hồ sơ (đã chấm), giống cột Loans hit trên trang Playground.
 
 \begin{table}[H]
 	\centering
@@ -180,11 +180,11 @@ Bảng~\ref{tab:business-rules} liệt kê sáu luật. Số vi phạm và tỷ 
 		\textbf{Mã} & \textbf{Điều kiện}                                                 & \makecell[r]{\textbf{Vi phạm}\\\textbf{(lịch sử)}} & \makecell[r]{\textbf{Tỷ lệ}\\\textbf{vỡ nợ}} & \textbf{Hạng} & \makecell[r]{\textbf{Vi phạm}\\\textbf{(mọi hồ sơ)}} \\
 		\midrule
 		BR-SEG-01   & Hạng phân khúc thuộc \{D, E\}                                      & $20.320$                                           & $15{,}12\%$                                  & D             & $23.351$                                             \\
-		BR-RF-01    & \mintinline[fontsize=\footnotesize]{sql}|prev_approval_rate < 0.5| & $19.056$                                           & $15{,}10\%$                                  & D             & $22.406$                                             \\
-		BR-RF-02    & \mintinline[fontsize=\footnotesize]{sql}|late_payment_ratio > 0.2| & $37.462$                                           & $11{,}99\%$                                  & C             & $42.419$                                             \\
-		BR-RF-03    & \mintinline[fontsize=\footnotesize]{sql}|max_dpd_days > 90|        & $12.132$                                           & $9{,}83\%$                                   & C             & $14.417$                                             \\
-		BR-RF-04    & \mintinline[fontsize=\footnotesize]{sql}|has_current_overdue|      & $3.345$                                            & $16{,}11\%$                                  & D             & $3.812$                                              \\
-		BR-RF-05    & \mintinline[fontsize=\footnotesize]{sql}|late_payment_ratio > 0.5| & $2.244$                                            & $16{,}44\%$                                  & D             & $2.469$                                              \\
+		BR-RF-01    & \lstinline[basicstyle=\ttfamily\footnotesize]|prev_approval_rate < 0.5| & $19.056$                                           & $15{,}10\%$                                  & D             & $22.406$                                             \\
+		BR-RF-02    & \lstinline[basicstyle=\ttfamily\footnotesize]|late_payment_ratio > 0.2| & $37.462$                                           & $11{,}99\%$                                  & C             & $42.419$                                             \\
+		BR-RF-03    & \lstinline[basicstyle=\ttfamily\footnotesize]|max_dpd_days > 90|        & $12.132$                                           & $9{,}83\%$                                   & C             & $14.417$                                             \\
+		BR-RF-04    & \lstinline[basicstyle=\ttfamily\footnotesize]|has_current_overdue|      & $3.345$                                            & $16{,}11\%$                                  & D             & $3.812$                                              \\
+		BR-RF-05    & \lstinline[basicstyle=\ttfamily\footnotesize]|late_payment_ratio > 0.5| & $2.244$                                            & $16{,}44\%$                                  & D             & $2.469$                                              \\
 		\bottomrule
 	\end{tabular}
 \end{table}
@@ -196,13 +196,13 @@ Dòng BR-SEG-01 trong bảng chỉ để tham khảo. Mỗi lần vi phạm lu�
 	\item \textbf{BR-RF-05:} Là bậc nặng của BR-RF-02 và chuyển $1.851$ khoản vay từ hạng luật C lên D.
 \end{itemize}
 
-Một số luật ứng viên không được dùng. Luật theo tỷ lệ trả góp trên thu nhập (DTI) bị loại vì DTI gần như không phân biệt được rủi ro. Điều kiện \mintinline[fontsize=\small]{sql}|cnt_bureau_active >= 6| chỉ cao hơn ngưỡng D $0{,}38$ điểm phần trăm, nên hạng không ổn định. Không luật ứng viên nào cho hạng A hoặc B, nên hạng luật chỉ có thể là C, D hoặc E. Trên khoản vay lịch sử, $24{,}93\%$ có hạng luật (Bảng~\ref{tab:grade-distribution}).
+Một số luật ứng viên không được dùng. Luật theo tỷ lệ trả góp trên thu nhập (DTI) bị loại vì DTI gần như không phân biệt được rủi ro. Điều kiện \lstinline[basicstyle=\ttfamily\small]|cnt_bureau_active >= 6| chỉ cao hơn ngưỡng D $0{,}38$ điểm phần trăm, nên hạng không ổn định. Không luật ứng viên nào cho hạng A hoặc B, nên hạng luật chỉ có thể là C, D hoặc E. Trên khoản vay lịch sử, $24{,}93\%$ có hạng luật (Bảng~\ref{tab:grade-distribution}).
 
 %======================================================================
 \section{Hạng cuối và chính sách theo hạng}
 \label{sec:dss-policy}
 
-Mỗi hạng cuối gắn đúng một chính sách: một quyết định và một hạn mức tối đa tính theo bội số thu nhập. Ba quyết định là Duyệt (\textbf{Approve}), Thẩm định thêm (\textbf{Manual review}) và Từ chối (\textbf{Reject}). Bảng~\ref{tab:policy-grade} cho chính sách hiện hành trong \texttt{configs/settings.yaml}.
+Mỗi hạng cuối gắn đúng một chính sách: một quyết định và một hạn mức tối đa tính theo bội số thu nhập. Ba quyết định là Duyệt (Approve), Thẩm định thêm (Manual review) và Từ chối (Reject). Bảng~\ref{tab:policy-grade} cho chính sách hiện hành trong cấu hình.
 
 \begin{table}[H]
 	\centering
@@ -264,13 +264,13 @@ Kết quả của DSS nằm trong bốn bảng của kho, bên cạnh mô hình 
 		\midrule
 		\texttt{dw.dim\_risk\_grade}       & Một hạng ($5$ dòng)                   & ETL, từ cấu hình    & Khoảng tỷ lệ, nhãn, quyết định, hạn mức                                    \\
 		\texttt{dw.dim\_rule}              & Một luật ($6$ dòng)                   & ETL, từ cấu hình    & Nhóm luật, nhãn, biểu thức SQL, cột cần                                    \\
-		\texttt{dw.fact\_risk\_assessment} & Một hồ sơ đã chấm ($356.255$ dòng)    & \texttt{hcdw score} & PD, ba hạng, quyết định, hạn mức khuyến nghị, phân khúc và tỷ lệ phân khúc \\
-		\texttt{dw.fact\_rule\_hit}        & Một lần vi phạm luật ($108.874$ dòng) & \texttt{hcdw score} & Mã luật, tỷ lệ, hạng; khóa phân khúc cho BR-SEG-01                         \\
+		\texttt{dw.fact\_risk\_assessment} & Một hồ sơ đã chấm ($356.255$ dòng)    & Chấm điểm hàng loạt & PD, ba hạng, quyết định, hạn mức khuyến nghị, phân khúc và tỷ lệ phân khúc \\
+		\texttt{dw.fact\_rule\_hit}        & Một lần vi phạm luật ($108.874$ dòng) & Chấm điểm hàng loạt & Mã luật, tỷ lệ, hạng; khóa phân khúc cho BR-SEG-01                         \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
-Bốn ràng buộc \mintinline[fontsize=\small]{sql}|CHECK| trên \texttt{fact\_risk\_assessment} giữ các bất biến của DSS ngay trong kho (mục~\ref{sec:star-schema}). Bảng sự kiện kết quả thẩm định lưu cả tỷ lệ phân khúc (\texttt{segment\_rate}) khi luật phân khúc không kích hoạt. Nhờ vậy mô phỏng chính sách xếp hạng lại phân khúc theo ngưỡng mới mà không chạy lại mô hình.
+Bốn ràng buộc \lstinline[basicstyle=\ttfamily\small]|CHECK| trên \texttt{fact\_risk\_assessment} giữ các bất biến của DSS ngay trong kho (mục~\ref{sec:star-schema}). Bảng sự kiện kết quả thẩm định lưu cả tỷ lệ phân khúc (\texttt{segment\_rate}) khi luật phân khúc không kích hoạt. Nhờ vậy mô phỏng chính sách xếp hạng lại phân khúc theo ngưỡng mới mà không chạy lại mô hình.
 
 %======================================================================
 \section{Kết quả trên dữ liệu thật}
@@ -320,11 +320,11 @@ Mô phỏng chính sách (BR-09) trả lời câu hỏi Q5: đổi chính sách 
 	\item \textbf{Luật phân khúc:} Xếp hạng lại từ \texttt{segment\_rate}; hạng mới quyết định phân khúc có kích hoạt hay không.
 \end{itemize}
 
-Mô phỏng không chạy lại mô hình và không ghi vào kho. Mỗi lần mô phỏng qua API mất khoảng $37$ ms. Bảng~\ref{tab:playground-levers} liệt kê các đòn bẩy chính sách trên trang \textbf{Playground}.
+Mô phỏng không chạy lại mô hình và không ghi vào kho. Mỗi lần mô phỏng qua API mất khoảng $37$ ms. Bảng~\ref{tab:playground-levers} liệt kê các đòn bẩy chính sách trên trang Playground.
 
 \begin{table}[H]
 	\centering
-	\caption{Đòn bẩy chính sách trên \textbf{Playground}}
+	\caption{Đòn bẩy chính sách trên Playground}
 	\label{tab:playground-levers}
 	\footnotesize
 	\begin{tabular}{p{0.2\textwidth} p{0.36\textwidth} p{0.36\textwidth}}
@@ -340,15 +340,15 @@ Mô phỏng không chạy lại mô hình và không ghi vào kho. Mỗi lần m
 	\end{tabular}
 \end{table}
 
-Năm ô KPI chính so giá trị hiện hành với giá trị mô phỏng: \textbf{Approval rate}, \textbf{Approved credit}, \textbf{Default rate (approved)}, \textbf{Credit at risk (approved)} và \textbf{Manual review rate}. Ba ô ở giữa tính trên nhóm được duyệt. \textbf{Approved credit} là tiền vay được duyệt sau khi cắt theo hạn mức của hạng. \textbf{Credit at risk (approved)} là tổng hạn mức khuyến nghị nhân PD của nhóm được duyệt.
+Năm ô KPI chính so giá trị hiện hành với giá trị mô phỏng: Approval rate, Approved credit, Default rate (approved), Credit at risk (approved) và Manual review rate. Ba ô ở giữa tính trên nhóm được duyệt. Approved credit là tiền vay được duyệt sau khi cắt theo hạn mức của hạng. Credit at risk (approved) là tổng hạn mức khuyến nghị nhân PD của nhóm được duyệt.
 
 \medskip
 
-Bốn kịch bản dựng sẵn (\textit{preset}) cho điểm xuất phát nhanh; mỗi nút áp dụng chồng lên bản nháp đang mở nên cần bấm \textbf{Reset} trước khi thử riêng một kịch bản khác. Bảng~\ref{tab:playground-presets} ghi kết quả của từng kịch bản khi áp dụng độc lập từ chính sách hiện hành. Tỷ lệ tính trên mọi hồ sơ (đã chấm); tỷ lệ vỡ nợ tính trên khoản vay lịch sử.
+Bốn kịch bản dựng sẵn (\textit{preset}) cho điểm xuất phát nhanh; mỗi nút áp dụng chồng lên bản nháp đang mở nên cần bấm Reset trước khi thử riêng một kịch bản khác. Bảng~\ref{tab:playground-presets} ghi kết quả của từng kịch bản khi áp dụng độc lập từ chính sách hiện hành. Tỷ lệ tính trên mọi hồ sơ (đã chấm); tỷ lệ vỡ nợ tính trên khoản vay lịch sử.
 
 \begin{table}[H]
 	\centering
-	\caption{Kết quả các kịch bản dựng sẵn trên \textbf{Playground}}
+	\caption{Kết quả các kịch bản dựng sẵn trên Playground}
 	\label{tab:playground-presets}
 	\footnotesize
 	\begin{tabular}{p{0.09\textwidth} p{0.17\textwidth} r r r r r}
@@ -364,33 +364,33 @@ Bốn kịch bản dựng sẵn (\textit{preset}) cho điểm xuất phát nhanh
 	\end{tabular}
 \end{table}
 
-So với chính sách hiện hành, mỗi kịch bản duyệt thêm hồ sơ đều làm tỷ lệ vỡ nợ của nhóm được duyệt tăng, còn kịch bản siết ngưỡng làm cả hai cùng giảm. Kịch bản \textbf{Rules off} cho thấy cái giá của luật. Luật làm tỷ lệ duyệt giảm $9{,}88$ điểm phần trăm (từ $61{,}74\%$ xuống $51{,}86\%$). Đổi lại, vỡ nợ nhóm duyệt chỉ giảm $0{,}15$ điểm phần trăm (từ $3{,}52\%$ xuống $3{,}37\%$). Hệ thống vẫn giữ luật vì luật có mã, điều kiện và tỷ lệ rõ ràng, nên chuyên viên kiểm tra được.
+So với chính sách hiện hành, mỗi kịch bản duyệt thêm hồ sơ đều làm tỷ lệ vỡ nợ của nhóm được duyệt tăng, còn kịch bản siết ngưỡng làm cả hai cùng giảm. Kịch bản Rules off cho thấy cái giá của luật. Luật làm tỷ lệ duyệt giảm $9{,}88$ điểm phần trăm (từ $61{,}74\%$ xuống $51{,}86\%$). Đổi lại, vỡ nợ nhóm duyệt chỉ giảm $0{,}15$ điểm phần trăm (từ $3{,}52\%$ xuống $3{,}37\%$). Hệ thống vẫn giữ luật vì luật có mã, điều kiện và tỷ lệ rõ ràng, nên chuyên viên kiểm tra được.
 
 \medskip
 
-Khi chính sách mô phỏng khác chính sách hiện hành, khối \textbf{Who moves} dưới \textbf{Decision mix} liệt kê các nhóm hồ sơ đổi quyết định. Mỗi nhóm ghi số hồ sơ, tỷ lệ vỡ nợ, tiền vay và dư nợ chịu rủi ro. Một số ví dụ:
+Khi chính sách mô phỏng khác chính sách hiện hành, khối Who moves dưới Decision mix liệt kê các nhóm hồ sơ đổi quyết định. Mỗi nhóm ghi số hồ sơ, tỷ lệ vỡ nợ, tiền vay và dư nợ chịu rủi ro. Một số ví dụ:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{Approve C:} $82.063$ hồ sơ chuyển từ Thẩm định thêm sang Duyệt, với tỷ lệ vỡ nợ $8{,}29\%$, so với $3{,}37\%$ của nhóm đang được duyệt.
 	\item \textbf{Tighten:} $80.339$ hồ sơ chuyển từ Duyệt sang Thẩm định thêm (vỡ nợ $4{,}88\%$), và $39.774$ hồ sơ từ Thẩm định thêm sang Từ chối (vỡ nợ $12{,}92\%$).
 	\item \textbf{Rules off:} $34.760$ hồ sơ chuyển từ Thẩm định thêm sang Duyệt, với tỷ lệ vỡ nợ $4{,}27\%$.
 \end{itemize}
 
-Thẻ \textbf{Rules} cho bật/tắt từng luật và đổi ngưỡng của bốn luật có tham số. BR-SEG-01 và BR-RF-04 chỉ bật/tắt được. Mỗi dòng ghi \textbf{Loans hit} (số hồ sơ vi phạm trong mọi hồ sơ), \textbf{Default rate} (tỷ lệ vỡ nợ của khoản vay lịch sử vi phạm) và \textbf{Grade} theo ngưỡng mô phỏng. Ngưỡng luật trên \textbf{Playground} chỉ dùng để mô phỏng; biểu thức SQL trong cấu hình vẫn là nguồn để chấm điểm.
+Thẻ Rules cho bật/tắt từng luật và đổi ngưỡng của bốn luật có tham số. BR-SEG-01 và BR-RF-04 chỉ bật/tắt được. Mỗi dòng ghi Loans hit (số hồ sơ vi phạm trong mọi hồ sơ), Default rate (tỷ lệ vỡ nợ của khoản vay lịch sử vi phạm) và Grade theo ngưỡng mô phỏng. Ngưỡng luật trên Playground chỉ dùng để mô phỏng; biểu thức SQL trong cấu hình vẫn là nguồn để chấm điểm.
 
 %======================================================================
 \section{Giao diện}
 \label{sec:dss-ui}
 
-DSS có ba trang trên web. Mọi nhãn trên web viết tiếng Anh. Ngày nộp và ngày có kết quả hiển thị trên các trang là ngày mô phỏng, sinh bằng lệnh riêng \texttt{hcdw synth-dates}, nên không mang ý nghĩa nghiệp vụ.
+DSS có ba trang trên web. Mọi nhãn trên web viết tiếng Anh. Ngày nộp và ngày có kết quả hiển thị trên các trang là ngày mô phỏng, sinh bằng một bộ sinh riêng, nên không mang ý nghĩa nghiệp vụ.
 
 \subsection{Trang Application details}
 \label{sec:dss-ui-application}
 
-Trang \textbf{Application details} phục vụ chuyên viên thẩm định (Q4). Hình~\ref{fig:page_application_details} là hồ sơ \texttt{257416}, một khoản vay lịch sử. Trang gồm ba khối:
+Trang Application details phục vụ chuyên viên thẩm định (Q4). Hình~\ref{fig:page_application_details} là hồ sơ \texttt{257416}, một khoản vay lịch sử. Trang gồm ba khối:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{Khối quyết định:} Hạng cuối, đề xuất, kết quả trả nợ (chỉ với khoản vay lịch sử), số tiền yêu cầu và hạn mức khuyến nghị.
-	\item \textbf{Applicant:} Thông tin khách theo ba nhóm \textbf{Profile}, \textbf{Money} và \textbf{History}.
-	\item \textbf{Grade breakdown:} Câu tóm tắt hạ hạng, thẻ \textbf{Model} với các yếu tố SHAP (\textbf{Raises risk}, \textbf{Lowers risk}) và thẻ \textbf{Rules} với các luật bị vi phạm. Thẻ quyết định hạng cuối có nhãn \textbf{sets final grade}.
+	\item \textbf{Applicant:} Thông tin khách theo ba nhóm Profile, Money và History.
+	\item \textbf{Grade breakdown:} Câu tóm tắt hạ hạng, thẻ Model với các yếu tố SHAP (Raises risk, Lowers risk) và thẻ Rules với các luật bị vi phạm. Thẻ quyết định hạng cuối có nhãn sets final grade.
 \end{itemize}
 
 Hồ sơ \texttt{257416} có PD $9{,}57\%$, tức hạng điểm C. Yếu tố làm tăng rủi ro lớn nhất là điểm tín dụng ngoài trung bình $0{,}409$ (SHAP $+0{,}54$). Hồ sơ vi phạm ba luật: BR-RF-04 (D, $16{,}11\%$), BR-SEG-01 (D, $17{,}89\%$) và BR-RF-03 (C, $9{,}83\%$). Phân khúc của hồ sơ có dưới $500$ khoản vay lịch sử, nên tỷ lệ lấy từ cấp cha \texttt{Current overdue\textbar{}35-44\textbar{}Working\textbar{}*}. Hạng luật là D, nên hạng cuối là D và đề xuất là Thẩm định thêm. Tỷ lệ tiền vay trên thu nhập là $1{,}25$, dưới hạn mức $3{,}0$, nên hạn mức khuyến nghị bằng số tiền yêu cầu ($225.000$).
@@ -398,19 +398,19 @@ Hồ sơ \texttt{257416} có PD $9{,}57\%$, tức hạng điểm C. Yếu tố l
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_application_details.png}
-	\caption{Trang chi tiết hồ sơ (\textbf{Application details})}
+	\caption{Trang chi tiết hồ sơ (Application details)}
 	\label{fig:page_application_details}
 \end{figure}
 
 \subsection{Trang Playground}
 \label{sec:dss-ui-playground}
 
-Trang \textbf{Playground} phục vụ trưởng phòng rủi ro (Q5). Hình~\ref{fig:page_playground} là trang ở chính sách hiện hành. Từ trên xuống, trang có các nút kịch bản dựng sẵn và \textbf{Reset}, năm ô KPI, \textbf{Decision mix}, bảng \textbf{Policy by grade} và thẻ \textbf{Rules}. Bảng \textbf{Policy by grade} ghi thêm số hồ sơ, tỷ lệ vỡ nợ và dư nợ chịu rủi ro của từng hạng.
+Trang Playground phục vụ trưởng phòng rủi ro (Q5). Hình~\ref{fig:page_playground} là trang ở chính sách hiện hành. Từ trên xuống, trang có các nút kịch bản dựng sẵn và Reset, năm ô KPI, Decision mix, bảng Policy by grade và thẻ Rules. Bảng Policy by grade ghi thêm số hồ sơ, tỷ lệ vỡ nợ và dư nợ chịu rủi ro của từng hạng.
 
 \begin{figure}[H]
 	\centering
 	\includegraphics[width=\textwidth]{images/page_playground.png}
-	\caption{Trang mô phỏng chính sách (\textbf{Playground})}
+	\caption{Trang mô phỏng chính sách (Playground)}
 	\label{fig:page_playground}
 \end{figure}
 
@@ -419,9 +419,9 @@ Trang \textbf{Playground} phục vụ trưởng phòng rủi ro (Q5). Hình~\ref
 
 Trang \textbf{Grades \& model} là trang tham khảo về thang hạng và mô hình (BR-07, BR-11). Hình~\ref{fig:page_grades} là trang ở phạm vi \textbf{All applications}. Người dùng chọn phạm vi \textbf{All applications}, \textbf{Historical loans} hoặc \textbf{New applications}. Trang có các phần sau:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Ô chỉ số:} \textbf{Downgraded by rules} ($13{,}55\%$ mọi hồ sơ) và \textbf{Model AUC} ($0{,}7586$ trên khoản vay lịch sử).
-	\item \textbf{Grade scale:} Bảng hạng theo \textbf{Score}, \textbf{Rule} hoặc \textbf{Final}, với khoảng tỷ lệ, quyết định, hạn mức, tỷ trọng và tỷ lệ vỡ nợ; nhãn \textbf{Default rises A$\to$E} báo thang hạng đạt BR-07.
-	\item \textbf{What drives the score:} Trung bình $|\text{SHAP}|$ của các đặc trưng, kèm nhãn \textbf{Gender not used}.
+	\item \textbf{Ô chỉ số:} Downgraded by rules ($13{,}55\%$ mọi hồ sơ) và Model AUC ($0{,}7586$ trên khoản vay lịch sử).
+	\item \textbf{Grade scale:} Bảng hạng theo Score, Rule hoặc Final, với khoảng tỷ lệ, quyết định, hạn mức, tỷ trọng và tỷ lệ vỡ nợ; nhãn Default rises A$\to$E báo thang hạng đạt BR-07.
+	\item \textbf{What drives the score:} Trung bình $|\text{SHAP}|$ của các đặc trưng, kèm nhãn Gender not used.
 	\item \textbf{PD vs actual default:} PD trung bình so với tỷ lệ vỡ nợ thực tế theo $10$ nhóm thập phân vị PD.
 \end{itemize}
 

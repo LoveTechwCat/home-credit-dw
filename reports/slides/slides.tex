@@ -283,13 +283,83 @@
 		cổng chất lượng chạy 50 kiểm tra như khoá chính, khoá ngoại, số dòng và đối soát tổng
 		tiền. Nếu tất cả đạt, file tạm thay kho đang dùng; nếu có kiểm tra không đạt, file tạm
 		bị xoá, kho cũ giữ nguyên. Toàn bộ ETL mất khoảng 15 giây, và khoảng 1,5 phút nếu chạy
-		thêm train và chấm điểm. Tiếp theo là phần phân tích.}
+		thêm train và chấm điểm. Tiếp theo là phần nạp theo lô và data lake.}
 \end{frame}
 
-% ===================================================================== 8
+% ===================================================================== 8 (NEW)
+\begin{frame}{Nạp dữ liệu theo lô và chế độ Incremental}
+	\rsslide{}{%
+		\rsHead{07 · Pipeline}{Nạp dữ liệu theo lô và Incremental}
+		\begin{scope}[shift={(128,278.4)}]
+			\fill[rsBand,rounded corners=16\rspx] (0,0) rectangle ++(1664,272);
+			\rsT[text=rsEyebrowC]{32}{16}{\fEyebrow}{\MakeUppercase{Đường đi của một lô · Cửa nạp }\rsRA{}\MakeUppercase{ Worker }\rsRA{}\MakeUppercase{ Công bố}}
+			\rsNode{plain}{32}{64}{296}{172}{Cửa nạp (API)}{mọi nguồn \& kiểm thử\\kiểm tra từng tập tin}
+			\rsNode{plain}{380}{64}{248}{172}{Landing}{hàng đợi bền + manifest\\lưu trạng thái lô}
+			\rsNode{key}{680}{64}{360}{172}{Worker · Dựng kho}{xử lý tuần tự từng lô\\backfill / incremental}
+			\rsNode{plain}{1092}{64}{248}{172}{Chấm điểm + DQ}{chấm nhóm đổi\\50 kiểm tra DQ}
+			\rsNode{key}{1392}{64}{240}{172}{Công bố}{commit vào lake\\hoặc hoàn tác}
+			\draw[rs conn] (328,150) -- (380,150);
+			\draw[rs conn] (628,150) -- (680,150);
+			\draw[rs conn] (1040,150) -- (1092,150);
+			\draw[rs conn] (1340,150) -- (1392,150);
+		\end{scope}
+		% 3 KPI cards at the bottom
+		\rsCard{128}{580}{533.33}{310}
+		\rsT[text=rsTeal]{161}{613}{\fSmallS}{Tính tương đương · Parity}
+		\rsT{161}{662}{\fBig}{30/30}
+		\rsTw[text=rsMuted]{161}{788}{467.33}{\fSmall}{bảng giống hệt nhau giữa incremental và backfill trên cả hai engine}
+
+		\rsCard{693.33}{580}{533.33}{310}
+		\rsT[text=rsTeal]{726.33}{613}{\fSmallS}{Giảm khối lượng chấm điểm}
+		\rsT{726.33}{662}{\fNsixty}{356k \rsRA{} 4,9k}
+		\rsTw[text=rsMuted]{726.33}{788}{467.33}{\fSmall}{hồ sơ phải chấm lại ở lô kiểm chứng (chỉ tính lại khách bị ảnh hưởng)}
+
+		\rsCard{1258.67}{580}{533.33}{310}
+		\rsT[text=rsTeal]{1291.67}{613}{\fSmallS}{Quan sát \& hoàn tác}
+		\rsT{1291.67}{662}{\fNsixty}{Pipeline UI}
+		\rsTw[text=rsMuted]{1291.67}{788}{467.33}{\fSmall}{nhật ký 4 chặng Ingest–Build–Score–Publish; lô lỗi tự gỡ khỏi lake}
+	}
+	\note{%
+		Khoảng 45 giây. Dữ liệu đi vào kho theo từng lô qua một cửa nạp duy nhất, tách riêng
+		khâu nhận dữ liệu với khâu xử lý. Worker xử lý tuần tự từng lô ở hai chế độ: backfill và
+		incremental. Ở chế độ incremental, hệ thống chỉ tính lại cho nhóm khách bị ảnh hưởng —
+		giảm số hồ sơ phải chấm lại từ 356.255 xuống 4.895, trong khi 30/30 bảng giống hệt backfill.}
+\end{frame}
+
+% ===================================================================== 9 (NEW)
+\begin{frame}{Hai Engine trên một Data Lake chung}
+	\rsslide{}{%
+		\rsHead{08 · Kiến trúc mở rộng}{Hai Engine xử lý trên một Data Lake chung}
+		\begin{scope}[shift={(128,278.4)}]
+			\fill[rsBand,rounded corners=16\rspx] (0,0) rectangle ++(1664,344);
+			\rsT[text=rsEyebrowC]{32}{16}{\fEyebrow}{\MakeUppercase{Data Lake Parquet (phân vùng theo lô, có commit) · Dùng chung định nghĩa}}
+			\rsNode{plain}{32}{64}{320}{144}{Bronze}{dữ liệu thô lúc giao\\phân vùng theo lô}
+			\rsNode{key}{416}{64}{360}{144}{Silver (quy tắc chung)}{ép kiểu, sạch, khử trùng\\dịch SQL cho 2 engine}
+			\rsNode{plain}{840}{64}{340}{144}{Gold}{8 bảng tổng hợp\\hợp đồng staging cố định}
+			\rsNode{key}{1244}{64}{388}{144}{Kho DuckDB \& DSS}{staging \rsRA{} dw \rsRA{} mart\\API \& Web không đổi}
+			\rsNode{sim}{416}{226}{360}{100}{Quarantine}{cách ly dòng lỗi, lô đi tiếp}
+			\draw[rs conn] (352,136) -- (416,136);
+			\draw[rs conn] (776,136) -- (840,136);
+			\draw[rs conn] (1180,136) -- (1244,136);
+			\draw[rs conn,rs dashed] (596,208) -- (596,226);
+		\end{scope}
+		% Bottom comparison table
+		\rsTable{128}{652}{\fSmall}{14}{340,420,420,484}{l,l,l,l}
+		\rsRow[th]{50}{Engine & Cách thực thi & Điểm dùng chung & Kết quả đối chiếu}
+		\rsRow{50}{DuckDB 2.0 & Một tiến trình (trong RAM) & Đầu vào Landing, SQL & Cùng lake \& cùng kho}
+		\rsRow{50}{PySpark 3.5 (Java 17) & Phân tán theo task (shuffle) & quy tắc, bố cục lake & Đổi engine giữa các lô}
+	}
+	\note{%
+		Khoảng 50 giây. Kiến trúc tách điều cần làm khỏi bộ máy thực thi: DuckDB và Spark đọc
+		cùng các lô trong landing, dùng chung quy tắc làm sạch và phép tổng hợp SQL, và cùng ghi
+		ra một data lake Parquet ba tầng Bronze, Silver, Gold kèm vùng cách ly Quarantine. Nhờ hợp
+		đồng staging cố định, có thể đổi engine giữa các lô mà worker vẫn chạy incremental.}
+\end{frame}
+
+% ===================================================================== 10
 \begin{frame}{KPI chính}
 	\rsslide{}{%
-		\rsHead{07 · Phân tích}{KPI chính}
+		\rsHead{09 · Phân tích}{KPI chính}
 		% 3 x 2 grid, columns 533.33 px, gap 32
 		\rsCard{128}{278.4}{533.33}{284.2}
 		\rsPill{161}{311.4}{scopeall}{All applications}
@@ -333,7 +403,7 @@
 % ===================================================================== 9
 \begin{frame}{OLAP trên trang Analytics}
 	\rsslide{}{%
-		\rsHead{08 · Phân tích}{OLAP trên trang Analytics}
+		\rsHead{10 · Phân tích}{OLAP trên trang Analytics}
 		\rsTable{128}{278.4}{\fBody}{20}{276,644}{l,l}
 		\rsRow[th]{61.8}{Phép OLAP & Thao tác trên Analytics}
 		\rsRow{61.8}{Slice & Một chip lọc: cố định một chiều}
@@ -361,7 +431,7 @@
 % ===================================================================== 10
 \begin{frame}{Insight từ dữ liệu}
 	\rsslide{}{%
-		\rsHead{09 · Phân tích}{Insight từ dữ liệu}
+		\rsHead{11 · Phân tích}{Insight từ dữ liệu}
 		% left: default rate by credit history
 		\rsCard{128}{278.4}{808}{619.6}
 		\rsT{161}{311.4}{\fHthree}{Theo lịch sử tín dụng}
@@ -398,13 +468,139 @@
 		7,62\%. Đây là lý do lịch sử tín dụng là thuộc tính đầu tiên của luật phân khúc. Thứ
 		hai, thang hạng cuối phân tách rủi ro tốt: tỷ lệ vỡ nợ thực tế tăng đều từ 0,62\% ở hạng
 		A lên 28,02\% ở hạng E, đúng yêu cầu BR-07. Hai biểu đồ dùng chung một thang đo. Tiếp
-		theo, em xin trình bày cách hệ thống xếp hạng.}
+		theo là kết quả kiểm thử tải và hiệu năng.}
 \end{frame}
 
-% ===================================================================== 11
+% ===================================================================== 13 (NEW)
+\begin{frame}{Kiểm thử tải: DuckDB vs Spark}
+	\rsslide{}{%
+		\rsHead{12 · Hiệu năng}{Kiểm thử tải: DuckDB vs Spark (B1)}
+		% Left card: 2-line chart — Build time (DuckDB vs Spark)
+		\rsCard{128}{278.4}{816}{636}
+		\rsT[text=rsTeal]{160}{308}{\fSmallS}{Thời gian dựng kho backfill (giây, trung vị 3 lần)}
+		% Legend
+		\draw[rsTeal,line width=4\rspx] (160,360) -- ++(32,0);
+		\rsT{202}{346}{\fSmall}{DuckDB}
+		\draw[rsGD,line width=4\rspx,dash pattern=on 9\rspx off 5\rspx] (330,360) -- ++(32,0);
+		\rsT{372}{346}{\fSmall}{Spark (local, 8 GB)}
+		\rsT[anchor=north east,text=rsMuted]{912}{346}{\fSmall}{4× = 1,42M hồ sơ}
+		% Grid & axes (y: 414=550s, 523.6=400s, 669.8=200s, 816=0s; scale 0.7309 px/s)
+		\draw[rsHair,line width=1.5\rspx] (204,414) -- (904,414);
+		\draw[rsHair,line width=1.5\rspx] (204,523.6) -- (904,523.6);
+		\draw[rsHair,line width=1.5\rspx] (204,669.8) -- (904,669.8);
+		\draw[rsNodeLine,line width=2\rspx] (204,816) -- (904,816);
+		\rsT[anchor=east,text=rsMuted]{194}{414}{\fSmall}{550}
+		\rsT[anchor=east,text=rsMuted]{194}{523.6}{\fSmall}{400}
+		\rsT[anchor=east,text=rsMuted]{194}{669.8}{\fSmall}{200}
+		\rsT[anchor=east,text=rsMuted]{194}{816}{\fSmall}{0}
+		% DuckDB line: (12.2, 20.2, 36.0, 69.6, 142.1)
+		\draw[rsTeal,line width=4\rspx] plot[smooth,tension=0.45] coordinates {(238,807.1) (394,801.2) (550,789.7) (706,765.1) (862,712.1)};
+		\foreach \x/\y in {238/807.1, 394/801.2, 550/789.7, 706/765.1, 862/712.1}{
+				\fill[rsTeal] (\x,\y) circle (6\rspx);
+			}
+		\rsT[anchor=south,text=rsTeal]{862}{700}{\fSmallS}{142,1s}
+		\rsT[anchor=south,text=rsTeal]{706}{753}{\fSmall}{69,6s}
+		\rsT[anchor=south,text=rsTeal]{550}{778}{\fSmall}{36s}
+		\rsT[anchor=south,text=rsTeal]{394}{789}{\fSmall}{20,2s}
+		% Spark line: (70.1, 97.1, 157.2, 287.8, 506.5)
+		\draw[rsGD,line width=4\rspx,dash pattern=on 10\rspx off 6\rspx] plot[smooth,tension=0.45] coordinates {(238,764.8) (394,745.0) (550,701.1) (706,605.6) (862,445.8)};
+		\foreach \x/\y/\val/\xl/\rat in {
+				238/764.8/{70,1s}/{25\%}/{5,7×},
+				394/745.0/{97,1s}/{50\%}/{4,8×},
+				550/701.1/{157,2s}/{100\%}/{4,4×},
+				706/605.6/{287,8s}/{2×}/{4,1×},
+				862/445.8/{506,5s}/{4×}/{3,6×}}{
+				\fill[rsGD] (\x,\y) circle (6\rspx);
+				\rsT[anchor=south,text=rsGD]{\x}{\y-12}{\fSmallS}{\val}
+				\rsT[anchor=north,text=rsMuted]{\x}{826}{\fSmall}{\xl}
+				\rsT[anchor=north,text=rsTeal]{\x}{860}{\fSmallS}{\rat}
+			}
+		\rsT[anchor=north east,text=rsTeal]{194}{860}{\fSmall}{Tỷ lệ:}
+
+		% Right card: 2-line chart — Peak RAM (DuckDB vs Spark)
+		\rsCard{976}{278.4}{816}{636}
+		\rsT[text=rsTeal]{1008}{308}{\fSmallS}{Bộ nhớ đỉnh RAM (GB) · DuckDB vs Spark}
+		\rsT[text=rsMuted]{1008}{346}{\fSmall}{Spark chững quanh ~9 GB (giới hạn JVM); DuckDB tăng tuyến tính}
+		% Grid & axes (y: 414=16GB, 615=8GB, 816=0GB; scale 25.125 px/GB)
+		\draw[rsHair,line width=1.5\rspx] (1052,414) -- (1752,414);
+		\draw[rsHair,line width=1.5\rspx] (1052,615) -- (1752,615);
+		\draw[rsNodeLine,line width=2\rspx] (1052,816) -- (1752,816);
+		\rsT[anchor=east,text=rsMuted]{1042}{414}{\fSmall}{16}
+		\rsT[anchor=east,text=rsMuted]{1042}{615}{\fSmall}{8}
+		\rsT[anchor=east,text=rsMuted]{1042}{816}{\fSmall}{0}
+		% DuckDB RAM: (2.3, 3.9, 6.9, 10.8, 13.8)
+		\draw[rsTeal,line width=4\rspx] plot[smooth,tension=0.45] coordinates {(1086,758.2) (1242,718.0) (1398,642.6) (1554,544.6) (1710,469.3)};
+		\foreach \x/\y in {1086/758.2, 1242/718.0, 1398/642.6, 1554/544.6, 1710/469.3}{
+				\fill[rsTeal] (\x,\y) circle (6\rspx);
+			}
+		\rsT[anchor=north,text=rsTeal]{1086}{768}{\fSmall}{2,3}
+		\rsT[anchor=north,text=rsTeal]{1242}{728}{\fSmall}{3,9}
+		\rsT[anchor=north,text=rsTeal]{1398}{652}{\fSmall}{6,9}
+		\rsT[anchor=south,text=rsTeal]{1554}{532}{\fSmall}{10,8}
+		\rsT[anchor=south,text=rsTeal]{1710}{456}{\fSmallS}{13,8 GB}
+		% Spark RAM: (5.0, 6.1, 9.0, 9.2, 9.3)
+		\draw[rsGD,line width=4\rspx,dash pattern=on 10\rspx off 6\rspx] plot[smooth,tension=0.45] coordinates {(1086,690.4) (1242,662.7) (1398,589.9) (1554,584.9) (1710,582.3)};
+		\foreach \x/\y/\xl in {1086/690.4/{25\%}, 1242/662.7/{50\%}, 1398/589.9/{100\%}, 1554/584.9/{2×}, 1710/582.3/{4×}}{
+				\fill[rsGD] (\x,\y) circle (6\rspx);
+				\rsT[anchor=north,text=rsMuted]{\x}{826}{\fSmall}{\xl}
+			}
+		\rsT[anchor=south,text=rsGD]{1086}{678}{\fSmall}{5,0}
+		\rsT[anchor=south,text=rsGD]{1242}{650}{\fSmall}{6,1}
+		\rsT[anchor=south,text=rsGD]{1398}{578}{\fSmall}{9,0}
+		\rsT[anchor=north,text=rsGD]{1554}{596}{\fSmall}{9,2}
+		\rsT[anchor=north,text=rsGD]{1710}{594}{\fSmallS}{9,3 GB}
+	}
+	\note{%
+		Khoảng 50 giây. Kết quả benchmark B1 trên 5 mức dữ liệu từ 25\% đến 4 lần dữ liệu gốc
+		(hơn 1,42 triệu hồ sơ): cả hai engine đều tăng gần tuyến tính và vượt qua 100\% cổng chất
+		lượng. DuckDB nhanh hơn Spark từ 3,6 đến 5,7 lần trên một máy, chủ yếu do Spark tốn chi
+		phí khởi động JVM và shuffle ở silver/gold. Về lưu trữ B2, Parquet nén ZSTD giảm dung
+		lượng 4,6 lần từ 2,57 GB xuống 558 MB và tăng tốc đọc gần 3 lần.}
+\end{frame}
+
+% ===================================================================== 14 (NEW)
+\begin{frame}{Độ trễ Incremental (B3) và Source Simulator}
+	\rsslide{}{%
+		\rsHead{13 · Kiểm thử E2E}{Độ trễ nạp lô (B3) và Source Simulator}
+		% Left card: B3 Latency table
+		\rsCard{128}{278.4}{840}{636}
+		\rsT[text=rsTeal]{161}{311}{\fSmallS}{B3 · Độ trễ từ lúc gửi lô đến lúc công bố (giây)}
+		\rsTable{161}{372}{\fSmall}{14}{210,190,120,120,134}{l,l,r,r,r}
+		\rsRow[th]{50}{Engine & Chế độ & 1 hồ sơ & 100 & 10.000}
+		\rsRow{50}{DuckDB & backfill & 42,2 & 41,5 & 43,9}
+		\rsRow{50}{\textbf{DuckDB} & \textbf{incremental} & \textbf{12,0} & \textbf{12,1} & \textbf{13,6}}
+		\rsRow{50}{Spark & backfill & 151,1 & 149,5 & 155,9}
+		\rsRow{50}{\textbf{Spark} & \textbf{incremental} & \textbf{24,5} & \textbf{24,0} & \textbf{26,3}}
+
+		\rsT[text=rsTeal]{161}{696}{\fNsixty}{3,5× · 6×}
+		\rsTw[text=rsMuted]{161}{784}{774}{\fSmall}{Incremental nhanh hơn backfill ~3,5× với DuckDB và ~6× với Spark. Lô 10.000 hồ sơ chỉ chậm hơn lô 1 hồ sơ ~2 giây.}
+
+		% Right card: Source Simulator E2E
+		\rsCard{1000}{278.4}{792}{636}
+		\rsT[text=rsTeal]{1033}{311}{\fSmallS}{Source Simulator (Streamlit) · Kiểm thử E2E}
+		\rsTw[text=rsMuted]{1033}{352}{726}{\fSmall}{Sinh lô hồ sơ theo kịch bản có đáp án trước, gửi qua đúng cửa nạp công khai để kiểm tra toàn chuỗi}
+		\rsTable{1033}{446}{\fSmall}{12}{240,266,220}{l,l,l}
+		\rsRow[th]{50}{Kịch bản (7 ca) & Lịch sử sinh & Luật kỳ vọng}
+		\rsRow{56}{Lịch sử sạch / Không bureau & Đúng hạn / không bureau & Không vi phạm}
+		\rsRow{56}{Bị từ chối nhiều & Tỷ lệ duyệt $\le$ 1/3 & BR-RF-01}
+		\rsRow{56}{Hay / Rất hay trả trễ & Trễ 30\% / 70\% kỳ & BR-RF-02, RF-05}
+		\rsRow{56}{Quá hạn nặng & POS quá hạn 120d & BR-RF-03}
+		\rsRow{56}{Quá hạn ở tổ chức khác & Bureau quá hạn 40d & BR-RF-04}
+		\rsPill[220]{1033}{822}{approve}{PASS 7/7 ca}
+		\rsT[text=rsMuted]{1276}{830}{\fSmall}{kiểm thử hồi quy tự động}
+	}
+	\note{%
+		Khoảng 45 giây. Ở phép đo độ trễ B3, chế độ incremental giảm thời gian công bố xuống còn
+		12 đến 13,6 giây với DuckDB (nhanh hơn 3,5 lần) và 24 đến 26,3 giây với Spark (nhanh hơn
+		6 lần), gần như không đổi khi cỡ lô tăng từ 1 lên 10.000 hồ sơ. Bên phải là công cụ
+		Source Simulator viết bằng Streamlit, giả lập 7 kịch bản lịch sử tín dụng gửi qua API công
+		khai để kiểm thử E2E — cả 7 ca đều đạt PASS trong pytest.}
+\end{frame}
+
+% ===================================================================== 15
 \begin{frame}{Thang hạng A–E}
 	\rsslide{}{%
-		\rsHead{10 · Hỗ trợ quyết định}{Thang hạng A–E}
+		\rsHead{14 · Hỗ trợ quyết định}{Thang hạng A–E}
 		\begin{scope}[shift={(128,278.4)}]
 			\rsNode{plain}{0}{82}{240}{136}{Hồ sơ}{dữ liệu trong kho}
 			\rsNode{plain}{400}{0}{380}{136}{1 · Hạng điểm}{PD của mô hình \rsRA{} ngưỡng A–E}
@@ -445,7 +641,7 @@
 % ===================================================================== 12
 \begin{frame}{Mô hình PD và luật}
 	\rsslide{}{%
-		\rsHead{11 · Hỗ trợ quyết định}{Mô hình PD và luật}
+		\rsHead{15 · Hỗ trợ quyết định}{Mô hình PD và luật}
 		\rsT{128}{278.4}{\fHthree}{26 đặc trưng, 7 nhóm}
 		\rsT[text=rsTeal]{128}{335.6}{\fBodyS}{1}
 		\rsT{176}{335.6}{\fBody}{Điểm tín dụng ngoài}
@@ -490,7 +686,7 @@
 % ===================================================================== 13
 \begin{frame}{Kết quả chính sách}
 	\rsslide[accent]{}{%
-		\rsHead{12 · Hỗ trợ quyết định}{Kết quả chính sách}
+		\rsHead{16 · Hỗ trợ quyết định}{Kết quả chính sách}
 		\fill[rsPage,rounded corners=16\rspx] (128,278.4) rectangle ++(1664,256.8);
 		\rsT[text=rsInk]{160}{310.4}{\fSmallS}{Đề xuất trên mọi hồ sơ đã chấm (356.255)}
 		\begin{scope}
@@ -523,7 +719,7 @@
 % ===================================================================== 14
 \begin{frame}{Mô phỏng chính sách trên Playground}
 	\rsslide{}{%
-		\rsHead{13 · Hỗ trợ quyết định}{Mô phỏng chính sách trên Playground}
+		\rsHead{17 · Hỗ trợ quyết định}{Mô phỏng chính sách trên Playground}
 		\rsTable{128}{278.4}{\fSmall}{20}{179.2,286.72,197.12,232.96}{l,l,r,r}
 		\rsRow[th]{88.8}{Preset & Thay đổi & Approval rate & Default rate (approved)}
 		\rsRow[hl]{56.4}{Hiện hành & PD 1/7/13/20\% & 51,86\% & 3,37\%}
@@ -550,7 +746,7 @@
 % ===================================================================== 15
 \begin{frame}{Demo trực tiếp}
 	\rsslide{}{%
-		\rsHead{14 · Demo}{Demo trực tiếp}
+		\rsHead{18 · Demo}{Demo trực tiếp}
 		% five demo steps; card 4 (the worked case) has a 2 px teal border
 		\foreach \y/\h/\n/\t/\s in {
 				278.4/106.2/1/Overview/{5 KPI, ô waffle và Segment analysis},
@@ -585,20 +781,20 @@
 % ===================================================================== 16
 \begin{frame}{Hạn chế và hướng phát triển}
 	\rsslide{}{%
-		\rsHead{15 · Đánh giá}{Hạn chế và hướng phát triển}
+		\rsHead{19 · Đánh giá}{Hạn chế và hướng phát triển}
 		\rsT[text=rsMuted]{128}{278.4}{\fSmallS}{Hạn chế}
 		\rsT[text=rsTeal]{992}{278.4}{\fSmallS}{Hướng phát triển}
 		\foreach \y/\a/\b/\c/\d in {
 				324.8/{Ngày nộp và ngày kết quả là mô phỏng}/{Xu hướng theo thời gian không có ý nghĩa nghiệp vụ}%
-				/{Dùng ngày thật, nạp tăng dần}/{Incremental load theo ngày, thay vì dựng lại toàn bộ},
+				/{Dùng dữ liệu ngày thật}/{Kết hợp pipeline incremental hiện có theo ngày},
 				447/{Hiệu chỉnh PD chưa kiểm định độc lập}/{Isotonic được khớp và đo trên cùng PD OOF}%
 				/{Tách tập holdout}/{Khớp trên phần còn lại, đo Brier trên holdout},
 				569.2/{Luật đổi nhiều, cải thiện ít}/{Duyệt 61,74\% \rsRA{} 51,86\%; vỡ nợ duyệt 3,52\% \rsRA{} 3,37\%}%
 				/{Đánh giá lại từng luật}/{Tắt hoặc đổi ngưỡng, đo tác động trên Playground},
-				691.4/{Thẩm định thêm 39,54\% hồ sơ}/{Nhiều việc cho chuyên viên thẩm định}%
-				/{Tìm nhóm hạng C rủi ro thấp}/{Dùng Explorer và Playground, thử chính sách riêng},
-				813.6/{What-if chưa đơn điệu}/{Mô hình cây: vài hồ sơ đi ngược hướng nghiệp vụ}%
-				/{Thêm monotone constraints}/{Cho thu nhập và số tiền vay trong LightGBM}}{
+				691.4/{What-if chưa đơn điệu}/{Mô hình cây: vài hồ sơ đi ngược hướng nghiệp vụ}%
+				/{Thêm monotone constraints}/{Cho thu nhập và số tiền vay trong LightGBM},
+				813.6/{Spark mới đo trên 1 máy (local[*])}/{Chưa thể hiện khả năng mở rộng ngang trên cụm}%
+				/{Chạy Spark trên cụm nhiều máy}/{Đo spark-v2-lake khi dữ liệu vượt RAM 1 máy}}{
 				\rsCard{128}{\y}{800}{108.2}
 				\rsT{157}{\y+17}{\fBodyS}{\a}
 				\rsT[text=rsMuted]{157}{\y+58.8}{\fSmall}{\b}

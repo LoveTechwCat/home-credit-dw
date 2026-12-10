@@ -1,4 +1,6 @@
 \documentclass[twoside]{hcmut-report}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+
 
 \begin{document}
 \fancyfoot{}
@@ -15,6 +17,165 @@
 \input{parts/ch3_implementation}\clearpage
 \input{parts/ch4_dss}\clearpage
 \input{parts/ch5_evaluation}\clearpage
+
+\appendix
+\part{Phụ lục}
+\label{part:appendix}
+\section{Mã nguồn của quy trình ETL}
+\label{app:etl-code}
+Phụ lục này chứa các đoạn mã được tham chiếu ở Chương~\ref{part:ch2}.
+
+\begin{listing}[H]
+	\footnotesize
+	\begin{lstlisting}[language=SQL]
+-- Calendar around the assumed snapshot date. The range always covers every application and outcome
+-- date and the oldest bureau credit (bureau offsets count from the applicant's application date).
+INSERT INTO dw.dim_time
+WITH cal AS (
+    SELECT
+        MIN(LEAST(application_offset, COALESCE(outcome_offset, application_offset)))    AS lo,
+        MAX(GREATEST(application_offset, COALESCE(outcome_offset, application_offset))) AS hi
+    FROM staging.application_calendar
+),
+bounds AS (
+    SELECT
+        LEAST(-{{history_days}}, COALESCE(cal.lo, 0),
+              COALESCE((SELECT MIN(COALESCE(c.application_offset, 0) + b.days_credit)
+                        FROM staging.bureau b
+                        LEFT JOIN staging.application_calendar c USING (sk_id_curr)), 0)) AS lo,
+        GREATEST({{future_days}}, COALESCE(cal.hi, 0))                                   AS hi
+    FROM cal
+),
+offsets AS (
+    SELECT UNNEST(generate_series(lo, hi))::INTEGER AS day_offset FROM bounds
+),
+days AS (
+    SELECT day_offset, DATE '{{anchor_date}}' + day_offset AS d FROM offsets
+)
+SELECT
+    CAST(strftime(d, '%Y%m%d') AS INTEGER)              AS date_key,
+    d                                                   AS full_date,
+    day_offset,
+    datediff('month', DATE '{{anchor_date}}', d)        AS month_offset,
+    dayofmonth(d)                                       AS day_of_month,
+    month(d)                                            AS month_num,
+    monthname(d)                                        AS month_name,
+    quarter(d)                                          AS quarter,
+    year(d)                                             AS year,
+    strftime(d, '%Y-%m')                                AS year_month,
+    dayofweek(d) IN (0, 6)                              AS is_weekend
+FROM days
+ORDER BY day_offset;
+\end{lstlisting}
+	\caption{Truy vấn sinh bảng \texttt{dim\_time}}
+	\label{sql:dim_time}
+\end{listing}
+
+\begin{listing}[H]
+	\footnotesize
+	\begin{lstlisting}[language=SQL]
+-- DAYS_* are offsets from the applicant's application date (DAYS_CREDIT is negative: days before it):
+-- open_date  = application date + DAYS_CREDIT
+-- close_date = application date + DAYS_ENDDATE_FACT (closed credits only)
+-- The application date comes from staging.application_calendar (the snapshot date when unknown).
+-- Both dates are looked up in dim_time by day_offset, so a key always points at an existing row.
+-- A close date outside the calendar (the source has a few absurd values, e.g. 100+ years ago) or
+-- before the open date is treated as unusable and left NULL.
+INSERT INTO dw.fact_bureau_credit
+SELECT
+    b.sk_id_bureau,
+    c.customer_key,
+    g.bureau_category_key,
+    t_open.date_key                                              AS open_date_key,
+    t_close.date_key                                             AS close_date_key,
+    b.amt_credit_sum,
+    b.amt_credit_sum_debt,
+    b.amt_credit_sum_overdue,
+    GREATEST(COALESCE(b.credit_day_overdue, 0), 0),
+    CASE WHEN t_close.date_key IS NOT NULL
+         THEN (b.days_enddate_fact - b.days_credit)::INTEGER END AS credit_duration_days,
+    bb.max_status,
+    COALESCE(bb.months_reported, 0)
+FROM staging.bureau b
+JOIN dw.dim_customer c USING (sk_id_curr)
+JOIN dw.dim_bureau_category g
+     ON  g.credit_active   = COALESCE(b.credit_active, 'Unknown')
+     AND g.credit_type     = COALESCE(b.credit_type, 'Unknown')
+     AND g.credit_currency = COALESCE(b.credit_currency, 'Unknown')
+JOIN staging.application_calendar cal ON cal.sk_id_curr = b.sk_id_curr
+JOIN dw.dim_time t_open ON t_open.day_offset = cal.application_offset + b.days_credit
+LEFT JOIN dw.dim_time t_close
+     ON  t_close.day_offset = cal.application_offset + b.days_enddate_fact::INTEGER
+     AND b.days_enddate_fact >= b.days_credit
+LEFT JOIN staging.agg_bureau_balance bb USING (sk_id_bureau)
+WHERE b.sk_id_bureau IS NOT NULL;
+\end{lstlisting}
+	\caption{Truy vấn nạp bảng \texttt{fact\_bureau\_credit}}
+	\label{sql:fact_bureau_credit}
+\end{listing}
+
+\begin{listing}[H]
+	\footnotesize
+	\begin{lstlisting}[language=Python, firstnumber=79]
+    # R1 + R5: ages and employment length
+    days_emp = df["days_employed"]
+    out["is_employed_anomaly"] = (days_emp == sentinel).fillna(False).astype(bool)
+    days_emp = days_emp.where(days_emp != sentinel)
+    out["years_employed"] = (-days_emp / 365.25).clip(lower=0)
+    out["age_years"] = -df["days_birth"] / 365.25
+
+    # R4: income outliers
+    income = df["amt_income_total"].astype(float)
+    cap = float(income.quantile(float(cfg["income_outlier_quantile"])))
+    out["amt_income_total"] = income
+    out["is_income_outlier"] = (income > cap).fillna(False).astype(bool)
+    income_capped = income.clip(upper=cap)
+
+    # R6: buckets
+    out["age_bucket"] = _bucket(out["age_years"], *settings.bucket("age_years"))
+    out["income_bracket"] = _bucket(income, *settings.bucket("income"))
+
+    # Amounts + R7 ratios
+    out["amt_credit"] = df["amt_credit"]
+    out["amt_annuity"] = df["amt_annuity"]
+    out["amt_goods_price"] = df["amt_goods_price"]
+    out["debt_to_income"] = df["amt_annuity"] / income_capped
+    out["credit_to_income"] = df["amt_credit"] / income_capped
+    out["credit_to_goods"] = df["amt_credit"] / df["amt_goods_price"].replace(0, np.nan)
+
+    # R8
+    for c in ("ext_source_1", "ext_source_2", "ext_source_3"):
+        out[c] = df[c]
+    out["ext_source_mean"] = df[["ext_source_1", "ext_source_2", "ext_source_3"]].mean(axis=1, skipna=True)
+\end{lstlisting}
+	\caption{Trích đoạn hàm \texttt{clean\_application}}
+	\label{py:clean_application}
+\end{listing}
+
+\begin{listing}[H]
+	\footnotesize
+	\begin{lstlisting}[language=SQL, firstnumber=16]
+CREATE OR REPLACE TABLE staging.agg_bureau AS
+SELECT
+    b.sk_id_curr,
+    COUNT(*)                                                          AS cnt_bureau_total,
+    COUNT(*) FILTER (WHERE b.credit_active = 'Active')                AS cnt_bureau_active,
+    COUNT(*) FILTER (WHERE b.credit_active = 'Bad debt')              AS cnt_bureau_bad_debt,
+    SUM(CASE WHEN b.credit_active = 'Active' THEN b.amt_credit_sum_debt END) AS sum_active_debt,
+    SUM(b.amt_credit_sum_overdue)                                     AS sum_overdue,
+    MAX(b.credit_day_overdue)                                         AS max_credit_day_overdue,
+    -- "currently overdue" only makes sense for credits that are still open
+    SUM(b.amt_credit_sum_overdue) FILTER (WHERE b.credit_active = 'Active') AS sum_active_overdue,
+    MAX(b.credit_day_overdue) FILTER (WHERE b.credit_active = 'Active')     AS max_active_day_overdue,
+    MAX(bb.max_status)                                                AS max_bb_status
+FROM staging.bureau b
+LEFT JOIN staging.agg_bureau_balance bb USING (sk_id_bureau)
+GROUP BY b.sk_id_curr;
+\end{lstlisting}
+	\caption{Truy vấn gộp lịch sử tín dụng ngoài theo khách hàng}
+	\label{sql:agg_credit}
+\end{listing}
+\clearpage
 
 \newpage
 \bibliographystyle{alpha}

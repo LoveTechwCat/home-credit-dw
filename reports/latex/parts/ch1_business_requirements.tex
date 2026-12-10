@@ -26,7 +26,7 @@ Khi thẩm định thủ công, mỗi hồ sơ được đánh giá theo kinh ng
 
 \subsection{Phát biểu bài toán}
 \label{sec:problem}
-Bài toán của nhóm là \textbf{xây dựng kho dữ liệu và hệ hỗ trợ quyết định (DSS) cho thẩm định tín dụng dựa trên phân khúc khách hàng}. Kho dữ liệu là tập dữ liệu hướng chủ đề, tích hợp từ nhiều nguồn, phục vụ phân tích và ra quyết định.~\cite{inmon2005} Kho dữ liệu của hệ thống tích hợp hồ sơ vay với toàn bộ lịch sử tín dụng của khách hàng, nhờ đó tỷ lệ vỡ nợ được phân tích theo nhiều chiều.
+Bài toán của nhóm là xây dựng kho dữ liệu và hệ hỗ trợ quyết định (DSS) cho thẩm định tín dụng dựa trên phân khúc khách hàng. Kho dữ liệu là tập dữ liệu hướng chủ đề, tích hợp từ nhiều nguồn, phục vụ phân tích và ra quyết định.~\cite{inmon2005} Kho dữ liệu của hệ thống tích hợp hồ sơ vay với toàn bộ lịch sử tín dụng của khách hàng, nhờ đó tỷ lệ vỡ nợ được phân tích theo nhiều chiều.
 
 \medskip
 
@@ -37,7 +37,7 @@ Với mỗi hồ sơ, DSS đánh giá rủi ro từ hai nguồn trên cùng mộ
 	\item \textbf{Hạng cuối:} Hạng xấu hơn trong hai hạng trên; nếu hồ sơ không vi phạm luật nào thì hạng cuối là hạng điểm.
 \end{itemize}
 
-Mỗi hạng là một phân khúc khách hàng và gắn với đúng một chính sách. Hạng A, B được đề xuất Duyệt (\textbf{Approve}). Hạng C, D được đề xuất Thẩm định thêm (\textbf{Manual review}). Hạng E được đề xuất Từ chối (\textbf{Reject}). Kết quả cho mỗi hồ sơ gồm hạng cuối, đề xuất, hạn mức khuyến nghị và lý do của đề xuất. Lý do gồm các yếu tố làm tăng rủi ro theo giá trị SHAP (\textit{SHapley Additive exPlanations}) và các luật mà hồ sơ vi phạm. Thang hạng, các luật và chính sách được trình bày chi tiết ở Chương~\ref{part:ch4}.
+Mỗi hạng là một phân khúc khách hàng và gắn với đúng một chính sách. Hạng A, B được đề xuất Duyệt (Approve). Hạng C, D được đề xuất Thẩm định thêm (Manual review). Hạng E được đề xuất Từ chối (Reject). Kết quả cho mỗi hồ sơ gồm hạng cuối, đề xuất, hạn mức khuyến nghị và lý do của đề xuất. Lý do gồm các yếu tố làm tăng rủi ro theo giá trị SHAP (\textit{SHapley Additive exPlanations}) và các luật mà hồ sơ vi phạm. Thang hạng, các luật và chính sách được trình bày chi tiết ở Chương~\ref{part:ch4}.
 
 \medskip
 
@@ -176,11 +176,11 @@ Ngoài các chức năng trên, hệ thống phải đáp ứng bốn yêu cầu
 
 \section{Chỉ số đánh giá (KPI)}
 \label{sec:kpi}
-Hệ thống theo dõi năm KPI chính (KPI-01 đến KPI-05) và năm chỉ số phụ (SM-1 đến SM-5). Các chỉ số được tính bằng các khung nhìn (\textit{view}) SQL trong \texttt{src/sql/marts/50\_kpi\_views.sql}; riêng tỷ lệ của luật nằm trong \texttt{src/sql/marts/45\_dss\_views.sql}. Năm ô KPI trên web đọc thẳng view \texttt{mart.kpi\_portfolio\_summary}, nên số trên web trùng với số trong kho.
+Hệ thống theo dõi năm KPI chính (KPI-01 đến KPI-05) và năm chỉ số phụ (SM-1 đến SM-5). Các chỉ số được định nghĩa một lần dưới dạng khung nhìn (\textit{view}) SQL trong lớp \texttt{mart} của kho. Năm ô KPI trên web đọc thẳng view \texttt{mart.kpi\_portfolio\_summary}, nên số trên web trùng với số trong kho.
 
 \subsection{Quy ước phạm vi}
 \label{sec:kpi-scope}
-Mỗi KPI được tính trên một trong ba phạm vi. Trên giao diện, ba phạm vi này có nhãn \textbf{All applications}, \textbf{Historical loans} và \textbf{New applications}:
+Mỗi KPI được tính trên một trong ba phạm vi. Trên giao diện, ba phạm vi này có nhãn All applications, Historical loans và New applications:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
 	\item \textbf{Mọi hồ sơ (đã chấm):} Gồm $356.255$ hồ sơ, là toàn bộ danh mục mà DSS đã chấm điểm.
 	\item \textbf{Khoản vay lịch sử:} Gồm $307.511$ hồ sơ đã có kết quả trả nợ (\texttt{is\_train}).
@@ -198,7 +198,7 @@ Chỉ số về số lượng, tiền vay và quyết định tính trên mọi 
 		\toprule
 		\textbf{Tính trên mọi hồ sơ (đã chấm)} & \textbf{Chỉ tính trên khoản vay lịch sử}                                                                                                                                       \\
 		\midrule
-		Số hồ sơ; KPI-02 dư nợ cấp mới; KPI-03 dư nợ chịu rủi ro (hồ sơ mới cũng có PD); KPI-04, KPI-05 và tỷ lệ từ chối; tiền vay được duyệt và hạn mức khuyến nghị; SM-1 phân bố hạng; PD trung bình; SM-5 gánh nặng nợ; số hồ sơ vi phạm luật (\textbf{Loans hit}) trên \textbf{Playground}
+		Số hồ sơ; KPI-02 dư nợ cấp mới; KPI-03 dư nợ chịu rủi ro (hồ sơ mới cũng có PD); KPI-04, KPI-05 và tỷ lệ từ chối; tiền vay được duyệt và hạn mức khuyến nghị; SM-1 phân bố hạng; PD trung bình; SM-5 gánh nặng nợ; số hồ sơ vi phạm luật (Loans hit) trên Playground
 		                                       & KPI-01 tỷ lệ vỡ nợ; số vỡ nợ; SM-2 tỷ lệ vỡ nợ của nhóm được duyệt; phân tách theo kết quả trả nợ; tỷ lệ vỡ nợ của nhóm vi phạm một luật (SM-3); SM-4 độ phân biệt của mô hình \\
 		\bottomrule
 	\end{tabular}
@@ -213,7 +213,7 @@ Chỉ số về số lượng, tiền vay và quyết định tính trên mọi 
 
 \subsection{Chỉ số chính}
 \label{sec:kpi-main}
-Năm ô KPI trên trang \textbf{Overview} hiển thị đúng năm chỉ số này với nhãn ở cột cuối.
+Năm ô KPI trên trang Overview hiển thị đúng năm chỉ số này với nhãn ở cột cuối.
 
 \begin{table}[H]
 	\centering
@@ -224,16 +224,16 @@ Năm ô KPI trên trang \textbf{Overview} hiển thị đúng năm chỉ số n�
 		\toprule
 		\textbf{Mã} & \textbf{KPI}           & \textbf{Công thức và ý nghĩa}                                                                                                             & \textbf{Phạm vi}  & \textbf{Nhãn trên web}      \\
 		\midrule
-		KPI-01      & Tỷ lệ vỡ nợ            & \mintinline[fontsize=\footnotesize]{sql}|AVG(target)|; tính chung, theo hạng và theo nhóm thuộc tính                                      & Khoản vay lịch sử & \textbf{Default rate}       \\
-		KPI-02      & Dư nợ cấp mới          & \mintinline[fontsize=\footnotesize]{sql}|SUM(amt_credit)|; quy mô tiền vay, đại diện cho thu nhập lãi                                     & Mọi hồ sơ         & \textbf{Total credit}       \\
-		KPI-03      & Dư nợ chịu rủi ro      & \mintinline[fontsize=\footnotesize]{sql}|SUM(amt_credit * pd)|; phần tiền vay có nguy cơ mất, giả định mất toàn bộ khi vỡ nợ              & Mọi hồ sơ         & \textbf{Credit at risk}     \\
-		KPI-04      & Tỷ lệ duyệt            & Số hồ sơ \mintinline[fontsize=\footnotesize]{sql}|decision = 'approve'| chia cho số hồ sơ đã chấm                                         & Mọi hồ sơ         & \textbf{Approval rate}      \\
-		KPI-05      & Tỷ lệ chuyển thẩm định & Số hồ sơ \mintinline[fontsize=\footnotesize]{sql}|decision = 'review'| chia cho số hồ sơ đã chấm; đo khối lượng công việc của chuyên viên & Mọi hồ sơ         & \textbf{Manual review rate} \\
+		KPI-01      & Tỷ lệ vỡ nợ            & \lstinline[basicstyle=\ttfamily\footnotesize]|AVG(target)|; tính chung, theo hạng và theo nhóm thuộc tính                                      & Khoản vay lịch sử & \textbf{Default rate}       \\
+		KPI-02      & Dư nợ cấp mới          & \lstinline[basicstyle=\ttfamily\footnotesize]|SUM(amt_credit)|; quy mô tiền vay, đại diện cho thu nhập lãi                                     & Mọi hồ sơ         & \textbf{Total credit}       \\
+		KPI-03      & Dư nợ chịu rủi ro      & \lstinline[basicstyle=\ttfamily\footnotesize]|SUM(amt_credit * pd)|; phần tiền vay có nguy cơ mất, giả định mất toàn bộ khi vỡ nợ              & Mọi hồ sơ         & \textbf{Credit at risk}     \\
+		KPI-04      & Tỷ lệ duyệt            & Số hồ sơ \lstinline[basicstyle=\ttfamily\footnotesize]|decision = 'approve'| chia cho số hồ sơ đã chấm                                         & Mọi hồ sơ         & \textbf{Approval rate}      \\
+		KPI-05      & Tỷ lệ chuyển thẩm định & Số hồ sơ \lstinline[basicstyle=\ttfamily\footnotesize]|decision = 'review'| chia cho số hồ sơ đã chấm; đo khối lượng công việc của chuyên viên & Mọi hồ sơ         & \textbf{Manual review rate} \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
-KPI-02 không tính lãi cụ thể, vì dữ liệu không có lãi suất và kỳ hạn của từng hợp đồng. Đặt KPI-02 cạnh KPI-03 cho thấy đánh đổi giữa doanh thu và rủi ro. Trên trang \textbf{Playground}, KPI-01 đến KPI-03 chỉ tính trên nhóm được duyệt của mọi hồ sơ. Khi đó KPI-02 là tiền vay được duyệt sau khi cắt theo hạn mức, còn KPI-03 bằng tổng hạn mức khuyến nghị nhân PD. Vì vậy ba chỉ số này trên \textbf{Playground} nhỏ hơn chỉ số cùng mã trên \textbf{Overview}.
+KPI-02 không tính lãi cụ thể, vì dữ liệu không có lãi suất và kỳ hạn của từng hợp đồng. Đặt KPI-02 cạnh KPI-03 cho thấy đánh đổi giữa doanh thu và rủi ro. Trên trang Playground, KPI-01 đến KPI-03 chỉ tính trên nhóm được duyệt của mọi hồ sơ. Khi đó KPI-02 là tiền vay được duyệt sau khi cắt theo hạn mức, còn KPI-03 bằng tổng hạn mức khuyến nghị nhân PD. Vì vậy ba chỉ số này trên Playground nhỏ hơn chỉ số cùng mã trên Overview.
 
 \paragraph{Chỉ số phụ:} Dùng để kiểm tra và giải thích, không phải chỉ số theo dõi chính.
 
@@ -247,7 +247,7 @@ KPI-02 không tính lãi cụ thể, vì dữ liệu không có lãi suất và 
 		\textbf{Mã} & \textbf{Chỉ số}                 & \textbf{Công thức và ý nghĩa}                                                                                                         & \textbf{Phạm vi}                                 \\
 		\midrule
 		SM-1        & Phân bố hạng                    & Số hồ sơ và tỷ trọng của mỗi hạng A--E theo hạng cuối, kèm tỷ lệ hồ sơ bị hạng luật hạ hạng                                           & Mọi hồ sơ                                        \\
-		SM-2        & Tỷ lệ vỡ nợ của nhóm được duyệt & \mintinline[fontsize=\footnotesize]{sql}|AVG(target)| trên các hồ sơ được đề xuất Duyệt; đo chất lượng của nhóm được duyệt            & Khoản vay lịch sử                                \\
+		SM-2        & Tỷ lệ vỡ nợ của nhóm được duyệt & \lstinline[basicstyle=\ttfamily\footnotesize]|AVG(target)| trên các hồ sơ được đề xuất Duyệt; đo chất lượng của nhóm được duyệt            & Khoản vay lịch sử                                \\
 		SM-3        & Tỷ lệ rủi ro                    & PD đã hiệu chỉnh của hồ sơ, hoặc tỷ lệ vỡ nợ lịch sử của nhóm vi phạm một luật; là căn cứ xếp hạng A--E cho cả hạng điểm và hạng luật & PD: mọi hồ sơ; tỷ lệ của luật: khoản vay lịch sử \\
 		SM-4        & Độ phân biệt của mô hình        & AUC của PD dự đoán ngoài mẫu (\textit{out-of-fold}) trong kiểm định chéo $5$ phần (\textit{5-fold cross-validation})                  & Khoản vay lịch sử                                \\
 		SM-5        & Gánh nặng nợ                    & Trung vị trả góp / thu nhập (DTI) và tiền vay / thu nhập, với thu nhập đã cắt ngoại lai; chỉ để tham khảo, không dùng để xếp hạng     & Mọi hồ sơ                                        \\
@@ -291,16 +291,16 @@ Dữ liệu nguồn là bộ \textit{Home Credit Default Risk} do Home Credit c�
 
 Bảng \texttt{application} là bảng trung tâm với khóa \texttt{SK\_ID\_CURR}. Các bảng lịch sử nối vào qua \texttt{SK\_ID\_CURR}, \texttt{SK\_ID\_PREV} và \texttt{SK\_ID\_BUREAU}. Năm đặc điểm của dữ liệu ảnh hưởng trực tiếp tới thiết kế hệ thống:
 \begin{itemize}[topsep=0pt, itemsep=1pt]
-	\item \textbf{Nhãn mất cân bằng:} Khách gặp khó khăn trả nợ (\mintinline[fontsize=\small]{sql}|TARGET = 1|) chỉ chiếm $8{,}07\%$ khoản vay lịch sử, nên không thể đánh giá mô hình bằng độ chính xác (\textit{accuracy}) thông thường.
+	\item \textbf{Nhãn mất cân bằng:} Khách gặp khó khăn trả nợ (\lstinline[basicstyle=\ttfamily\small]|TARGET = 1|) chỉ chiếm $8{,}07\%$ khoản vay lịch sử, nên không thể đánh giá mô hình bằng độ chính xác (\textit{accuracy}) thông thường.
 	\item \textbf{Không có ngày thực:} Mọi cột thời gian là số ngày hoặc số tháng tính lùi từ lúc nộp hồ sơ.
 	\item \textbf{Khách thiếu lịch sử:} Một phần đáng kể khách hàng không có dữ liệu tại Credit Bureau, và đây chính là nhóm khách hàng đặc thù của Home Credit.
-	\item \textbf{Chất lượng dữ liệu:} Dữ liệu có giá trị giả (\mintinline[fontsize=\small]{sql}|DAYS_EMPLOYED = 365243|), giá trị không hợp lệ (giới tính \mintinline[fontsize=\small]{sql}|'XNA'|), nhiều cột thiếu dữ liệu và thu nhập có ngoại lai.
+	\item \textbf{Chất lượng dữ liệu:} Dữ liệu có giá trị giả (\lstinline[basicstyle=\ttfamily\small]|DAYS_EMPLOYED = 365243|), giá trị không hợp lệ (giới tính \lstinline[basicstyle=\ttfamily\small]|'XNA'|), nhiều cột thiếu dữ liệu và thu nhập có ngoại lai.
 	\item \textbf{Hồ sơ chưa có nhãn:} Các hồ sơ của \texttt{application\_test} được dùng như hồ sơ mới cần thẩm định.
 \end{itemize}
 
 \medskip
 
-Nguồn \texttt{application\_dates.csv} là dữ liệu mô phỏng do lệnh \texttt{hcdw synth-dates} sinh, không có trong bộ Kaggle. Vì vậy xu hướng theo thời gian trong kho không có ý nghĩa nghiệp vụ (mục~\ref{sec:time}).
+Nguồn \texttt{application\_dates.csv} là dữ liệu mô phỏng do một bộ sinh riêng tạo ra, không có trong bộ Kaggle. Vì vậy xu hướng theo thời gian trong kho không có ý nghĩa nghiệp vụ (mục~\ref{sec:time}).
 
 \section{Phạm vi và giả định}
 \label{sec:scope}
@@ -327,7 +327,7 @@ Nguồn \texttt{application\_dates.csv} là dữ liệu mô phỏng do lệnh \t
 \subsection*{Giả định}
 \label{sec:assumptions}
 \begin{enumerate}[label=\textit{\arabic*},topsep=0pt, itemsep=1pt]
-	\item \textbf{Ý nghĩa nhãn:} \mintinline[fontsize=\small]{sql}|TARGET = 1| nghĩa là khách hàng gặp khó khăn trả nợ theo định nghĩa của Home Credit, và được coi là vỡ nợ.~\cite{homecredit2018}
+	\item \textbf{Ý nghĩa nhãn:} \lstinline[basicstyle=\ttfamily\small]|TARGET = 1| nghĩa là khách hàng gặp khó khăn trả nợ theo định nghĩa của Home Credit, và được coi là vỡ nợ.~\cite{homecredit2018}
 	\item \textbf{Ngày tháng:} Dữ liệu gốc không có ngày thật. Ngày nộp hồ sơ và ngày có kết quả là dữ liệu mô phỏng từ nguồn \texttt{application\_dates.csv}. Các ngày còn lại, như ngày mở khoản vay tại Credit Bureau, được quy đổi theo ngày nộp của từng hồ sơ. Vì ngày là mô phỏng, xu hướng theo thời gian không mang ý nghĩa nghiệp vụ.
 	\item \textbf{Khoản vay lịch sử và hồ sơ mới:} Khoản vay lịch sử (\texttt{application\_train}) đã có kết quả, dùng để tính tỷ lệ vỡ nợ và huấn luyện mô hình. Hồ sơ mới (\texttt{application\_test}) đóng vai trò các hồ sơ cần thẩm định.
 	\item \textbf{Danh mục:} Danh mục là mọi hồ sơ (đã chấm), gồm khoản vay lịch sử và hồ sơ mới. Chỉ số cần kết quả trả nợ chỉ tính trên khoản vay lịch sử (mục~\ref{sec:kpi-scope}).

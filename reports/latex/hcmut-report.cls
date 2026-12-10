@@ -44,10 +44,10 @@
 \newtheorem{definition}{Definition}
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}[section]
-\theoremstyle{proposition}
+\theoremstyle{plain}
 \newtheorem{proposition}{Proposition}[section]
 \RequirePackage[dvipsnames]{xcolor}
-\RequirePackage{algorithm, algpseudocode}
+
 
 % --- Page layout and spacing ---
 \RequirePackage{geometry}
@@ -64,7 +64,7 @@
 	\includegraphics[height=0.42\textheight,keepaspectratio,#1]{#2.pdf}}
 \RequirePackage[center]{caption}
 \RequirePackage{subcaption,float}
-\RequirePackage{pgfplots}
+
 
 % --- Tables ---
 \RequirePackage{booktabs,array,multirow,multicol}
@@ -72,15 +72,15 @@
 
 % --- Code listings ---
 \RequirePackage{listings}
-\RequirePackage[newfloat,cache=true]{minted}
-\SetupFloatingEnvironment{listing}{name={Mã nguồn},listname={Danh sách mã nguồn}}
-\RequirePackage{dirtree}
+\RequirePackage{newfloat}
+\DeclareFloatingEnvironment[fileext=lol,name={Mã nguồn},listname={Danh sách mã nguồn},placement=H]{listing}
+
 
 % --- Boxes, headers, page references, links and bibliography ---
-\RequirePackage{tcolorbox}
+
 \RequirePackage{fancyhdr,lastpage}
 \RequirePackage[super,square,sort]{natbib}
-\RequirePackage{acronym}
+
 \RequirePackage[title,toc,page]{appendix}
 \RequirePackage{hyperref}
 \RequirePackage{etoolbox}
@@ -99,7 +99,7 @@
 	top=1.5cm,
 	bottom=1.5cm,
 	includeheadfoot=true,
-	headheight=35pt
+	headheight=36pt
 }
 \onehalfspacing
 \raggedbottom
@@ -248,9 +248,12 @@
 % Shared global style (override per snippet with lstlisting options).
 % Individual languages below define their own keywords/comments/strings.
 \lstset{
-	basicstyle=\ttfamily\small,
+	basicstyle=\ttfamily\footnotesize,
+	keywordstyle=\color{NavyBlue}\bfseries,
+	commentstyle=\color{ForestGreen}\itshape,
+	stringstyle=\color{BrickRed},
 	backgroundcolor=\color{white},
-	frame=single,
+	frame=none,
 	numbers=left,
 	numberstyle=\tiny\color{gray},
 	stepnumber=1,
